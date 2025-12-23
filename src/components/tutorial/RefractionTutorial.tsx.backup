@@ -1,0 +1,3311 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Play, X, Sparkles, Clock, Target, TrendingUp, RotateCcw, RotateCw } from 'lucide-react';
+import { DndProvider, useDrop } from 'react-dnd';
+import { HTML5Backend } from 'react-dnd-html5-backend';
+import { Button } from '../ui/button';
+import { Slider } from '../ui/slider';
+import { Card } from '../ui/card';
+import { Lumina } from '../Lumina';
+import { DraggableElement } from '../game/DraggableElement';
+import { AngleMeter } from '../game/LevelControls';
+import { CrystalBat } from '../game/CrystalBat';
+import { GridCanvas } from '../game/GridCanvas';
+import { playClick, playChime, playSparkle, playPop, playMirrorClick, isSoundMuted } from '../../utils/sounds';
+import { refract } from '../../game/physics/refraction';
+import { Vec2 } from '../../game/geometry/vec2';
+
+interface RefractionTutorialProps {
+  onComplete: () => void;
+  onSkip?: () => void;
+  forceShow?: boolean;
+}
+
+type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+const CANVAS_WIDTH = 800;
+const CANVAS_HEIGHT = 600;
+const LIGHT_SOURCE = { x: 200, y: 250 };
+const BOUNDARY_DROP_ZONE = { x: 500, y: 300 };
+const CRYSTAL_FISH_POSITION = { x: 600, y: 450 };
+const BOUNDARY_LENGTH = 200;
+const N_AIR = 1.0;
+const N_WATER = 1.33;
+const N_GLASS = 1.5;
+
+// Special Step 1 Text Boxes Component - Each line in its own box, positioned dynamically
+function Step1TextBoxes() {
+  return (
+    <div className="w-full mb-8 flex flex-col gap-10 px-8">
+      {/* Box 1 - Left Aligned */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8, x: -150 }}
+        animate={{ opacity: 1, scale: 1, x: 0 }}
+        transition={{ delay: 0.3, type: 'spring', stiffness: 120, damping: 15 }}
+        className="bg-[#0B1526]/95 backdrop-blur-md border-2 border-cyan-400 rounded-2xl px-8 py-6 shadow-[0_0_30px_rgba(34,211,238,0.5)] max-w-md self-start"
+      >
+        <p className="text-cyan-100 text-lg font-medium text-center">
+          Watch what happens when light moves from air into glass! 🌟
+        </p>
+      </motion.div>
+
+      {/* Box 2 - Right Aligned */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8, x: 150 }}
+        animate={{ opacity: 1, scale: 1, x: 0 }}
+        transition={{ delay: 0.6, type: 'spring', stiffness: 120, damping: 15 }}
+        className="bg-[#0B1526]/95 backdrop-blur-md border-2 border-cyan-400 rounded-2xl px-8 py-6 shadow-[0_0_30px_rgba(34,211,238,0.5)] max-w-md self-end"
+      >
+        <p className="text-cyan-100 text-lg font-medium text-center">
+          Light travels straight in air…
+        </p>
+      </motion.div>
+
+      {/* Box 3 - Center Aligned */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8, y: 80 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ delay: 0.9, type: 'spring', stiffness: 120, damping: 15 }}
+        className="bg-[#0B1526]/95 backdrop-blur-md border-2 border-cyan-400 rounded-2xl px-8 py-6 shadow-[0_0_30px_rgba(34,211,238,0.5)] max-w-lg self-center"
+      >
+        <p className="text-cyan-100 text-lg font-medium text-center">
+          …but the moment it enters a new material, it bends. This bending is called{' '}
+          <span className="font-semibold text-cyan-300" style={{ textShadow: '0 0 10px rgba(34, 211, 238, 0.8)' }}>
+            refraction
+          </span>.
+        </p>
+      </motion.div>
+    </div>
+  );
+}
+
+// Enhanced Step 2 Text Box Component - Three separate, well-spaced cards
+function Step2TextBox() {
+  return (
+    <div className="w-full mb-8 flex flex-col gap-10 px-4">
+      {/* Glass Lens Card - Separated */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8, x: -150 }}
+        animate={{ opacity: 1, scale: 1, x: 0 }}
+        transition={{ delay: 0.2, type: 'spring', stiffness: 120, damping: 15 }}
+        className="bg-gradient-to-br from-cyan-900/50 via-cyan-800/40 to-cyan-900/50 backdrop-blur-md border-2 border-cyan-400/60 rounded-2xl px-8 py-6 shadow-[0_0_40px_rgba(34,211,238,0.5),inset_0_0_50px_rgba(34,211,238,0.15)] max-w-lg mx-auto w-full"
+      >
+        <div className="flex items-center gap-3 mb-3">
+          <div className="w-4 h-4 rounded-full bg-cyan-400 shadow-[0_0_15px_rgba(34,211,238,1)] animate-pulse" />
+          <h3 className="text-cyan-300 font-bold text-xl">Glass Lens</h3>
+        </div>
+        <p className="text-cyan-100 text-base leading-relaxed">
+          <strong className="text-cyan-300">What it does:</strong> Bends light through transparent material. The denser the glass, the more the light bends toward the normal.
+        </p>
+      </motion.div>
+
+      {/* Prism Card - Separated */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8, y: 80 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ delay: 0.5, type: 'spring', stiffness: 120, damping: 15 }}
+        className="bg-gradient-to-br from-purple-900/50 via-purple-800/40 to-purple-900/50 backdrop-blur-md border-2 border-purple-400/60 rounded-2xl px-8 py-6 shadow-[0_0_40px_rgba(168,85,247,0.5),inset_0_0_50px_rgba(168,85,247,0.15)] max-w-lg mx-auto w-full"
+      >
+        <div className="flex items-center gap-3 mb-3">
+          <div className="w-4 h-4 rounded-full bg-purple-400 shadow-[0_0_15px_rgba(168,85,247,1)] animate-pulse" />
+          <h3 className="text-purple-300 font-bold text-xl">Prism</h3>
+        </div>
+        <p className="text-purple-100 text-base leading-relaxed">
+          <strong className="text-purple-300">What it does:</strong> Splits white light into a rainbow! 🌈 Each color (red, blue, violet) bends at a different angle because each color has a different speed in the material.
+        </p>
+      </motion.div>
+
+      {/* Water Card - Separated (changed from Boundary) */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8, x: 150 }}
+        animate={{ opacity: 1, scale: 1, x: 0 }}
+        transition={{ delay: 0.8, type: 'spring', stiffness: 120, damping: 15 }}
+        className="bg-gradient-to-br from-blue-900/50 via-blue-800/40 to-blue-900/50 backdrop-blur-md border-2 border-blue-400/60 rounded-2xl px-8 py-6 shadow-[0_0_40px_rgba(59,130,246,0.5),inset_0_0_50px_rgba(59,130,246,0.15)] max-w-lg mx-auto w-full"
+      >
+        <div className="flex items-center gap-3 mb-3">
+          <div className="w-4 h-4 rounded-full bg-blue-400 shadow-[0_0_15px_rgba(59,130,246,1)] animate-pulse" />
+          <h3 className="text-blue-300 font-bold text-xl">Water</h3>
+        </div>
+        <p className="text-blue-100 text-base leading-relaxed">
+          <strong className="text-blue-300">What it does:</strong> When light moves from air into water, it bends! The water acts like a boundary between two materials. Light slows down in water, so it bends toward the normal.
+        </p>
+      </motion.div>
+    </div>
+  );
+}
+
+// Step 2 Dedicated Visualization - Shows different lens types and how they bend light
+function Step2Visualization() {
+  const [animationPhase, setAnimationPhase] = useState(0);
+  
+  useEffect(() => {
+    // Phase 1: Incident rays appear (0-1s)
+    setTimeout(() => setAnimationPhase(1), 1000);
+    // Phase 2: Lenses appear (1-1.5s)
+    setTimeout(() => setAnimationPhase(2), 1500);
+    // Phase 3: Refraction happens (1.5-2s)
+    setTimeout(() => setAnimationPhase(3), 2000);
+    // Phase 4: Labels appear (2-2.5s)
+    setTimeout(() => setAnimationPhase(4), 2500);
+  }, []);
+
+  // Three lens positions (left, center, right) - adjusted for larger canvas
+  const lens1X = 175; // Glass Lens
+  const lens1Y = 175;
+  const lens2X = 350; // Prism
+  const lens2Y = 175;
+  const lens3X = 525; // Water (changed from Boundary)
+  const lens3Y = 175;
+  
+  // Incident rays start positions
+  const ray1StartX = 50;
+  const ray1StartY = 120;
+  const ray2StartX = 225;
+  const ray2StartY = 120;
+  const ray3StartX = 400;
+  const ray3StartY = 120;
+  
+  // Refracted rays end positions (different for each lens)
+  const ray1EndX = 300; // Glass lens - bends down
+  const ray1EndY = 230;
+  const ray2EndX = 475; // Prism - splits into colors
+  const ray2EndY = 250;
+  const ray3EndX = 650; // Water - bends down
+  const ray3EndY = 230;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.8 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.8, duration: 0.5 }}
+      className="relative mx-auto mt-8"
+      style={{ width: '700px', height: '350px' }}
+    >
+      {/* Background glow effects */}
+      <div className="absolute inset-0 -z-10">
+        <div className="absolute top-1/4 left-1/4 w-32 h-32 bg-cyan-500/20 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute top-1/2 left-1/2 w-40 h-40 bg-purple-500/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
+        <div className="absolute top-3/4 right-1/4 w-32 h-32 bg-cyan-500/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }} />
+      </div>
+      
+      <svg width="700" height="350" className="absolute inset-0">
+        <defs>
+          {/* Rainbow gradient for prism */}
+          <linearGradient id="rainbowGradientStep2" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#ef4444" />
+            <stop offset="16.66%" stopColor="#f97316" />
+            <stop offset="33.33%" stopColor="#eab308" />
+            <stop offset="50%" stopColor="#22c55e" />
+            <stop offset="66.66%" stopColor="#3b82f6" />
+            <stop offset="83.33%" stopColor="#8b5cf6" />
+            <stop offset="100%" stopColor="#ec4899" />
+          </linearGradient>
+          {/* Arrowhead markers */}
+          <marker
+            id="arrowhead-yellow-step2"
+            markerWidth="8"
+            markerHeight="8"
+            refX="7"
+            refY="3"
+            orient="auto"
+          >
+            <polygon points="0 0, 8 3, 0 6" fill="#fbbf24" />
+          </marker>
+          <marker
+            id="arrowhead-cyan-step2"
+            markerWidth="8"
+            markerHeight="8"
+            refX="7"
+            refY="3"
+            orient="auto"
+          >
+            <polygon points="0 0, 8 3, 0 6" fill="#46D6FF" />
+          </marker>
+        </defs>
+        
+        {/* LENS 1: Glass Lens (Left) */}
+        {/* Glass lens shape - ellipse with enhanced glow */}
+        <motion.ellipse
+          cx={lens1X}
+          cy={lens1Y}
+          rx="50"
+          ry="70"
+          fill="rgba(70, 214, 255, 0.15)"
+          stroke="#46D6FF"
+          strokeWidth="4"
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{ 
+            opacity: animationPhase >= 2 ? 1 : 0,
+            scale: animationPhase >= 2 ? 1 : 0
+          }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 20px #46D6FF) drop-shadow(0 0 40px rgba(70, 214, 255, 0.5))',
+          }}
+        />
+        {/* Inner glow */}
+        <motion.ellipse
+          cx={lens1X}
+          cy={lens1Y}
+          rx="35"
+          ry="50"
+          fill="rgba(70, 214, 255, 0.1)"
+          initial={{ opacity: 0 }}
+          animate={{ 
+            opacity: animationPhase >= 2 ? [0.3, 0.6, 0.3] : 0,
+          }}
+          transition={{ 
+            duration: 2,
+            repeat: animationPhase >= 2 ? Infinity : 0,
+            ease: "easeInOut"
+          }}
+        />
+        
+        {/* Incident ray 1 - enhanced */}
+        <motion.line
+          x1={ray1StartX}
+          y1={ray1StartY}
+          x2={lens1X - 50}
+          y2={lens1Y}
+          stroke="#fbbf24"
+          strokeWidth="4"
+          strokeLinecap="round"
+          markerEnd="url(#arrowhead-yellow-step2)"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: animationPhase >= 1 ? 1 : 0 }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #fbbf24) drop-shadow(0 0 15px rgba(251, 191, 36, 0.6))',
+          }}
+        />
+        
+        {/* Refracted ray 1 - bends down with enhanced glow */}
+        <motion.line
+          x1={lens1X + 50}
+          y1={lens1Y}
+          x2={ray1EndX}
+          y2={ray1EndY}
+          stroke="#46D6FF"
+          strokeWidth="4"
+          strokeLinecap="round"
+          markerEnd="url(#arrowhead-cyan-step2)"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ 
+            pathLength: animationPhase >= 3 ? 1 : 0,
+            opacity: animationPhase >= 3 ? 1 : 0
+          }}
+          transition={{ duration: 0.8, delay: 0.3, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #46D6FF) drop-shadow(0 0 15px rgba(70, 214, 255, 0.6))',
+          }}
+        />
+        
+        {/* Glow at lens intersection */}
+        <motion.circle
+          cx={lens1X}
+          cy={lens1Y}
+          r="8"
+          fill="#46D6FF"
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{
+            opacity: animationPhase >= 3 ? [0, 1, 0.8, 1] : 0,
+            scale: animationPhase >= 3 ? [0, 1.2, 1, 1.2] : 0,
+          }}
+          transition={{
+            duration: 2,
+            delay: animationPhase >= 3 ? 0.3 : 10,
+            repeat: animationPhase >= 3 ? Infinity : 0,
+            repeatDelay: 0.5,
+          }}
+          style={{
+            filter: 'drop-shadow(0 0 15px #46D6FF) drop-shadow(0 0 30px rgba(70, 214, 255, 0.8))',
+          }}
+        />
+        
+        {/* Label: Glass Lens - enhanced */}
+        <motion.text
+          x={lens1X - 45}
+          y="300"
+          fill="#46D6FF"
+          fontSize="16"
+          fontWeight="bold"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ 
+            opacity: animationPhase >= 4 ? 1 : 0,
+            y: animationPhase >= 4 ? 0 : 10
+          }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #46D6FF) drop-shadow(0 0 15px rgba(70, 214, 255, 0.6))',
+          }}
+        >
+          Glass Lens
+        </motion.text>
+        
+        {/* LENS 2: Prism (Center) - Enhanced */}
+        {/* Prism shape - triangle with rainbow gradient */}
+        <motion.path
+          d={`M ${lens2X - 35} ${lens2Y - 50} L ${lens2X + 35} ${lens2Y - 50} L ${lens2X} ${lens2Y + 50} Z`}
+          fill="rgba(168, 85, 247, 0.2)"
+          stroke="url(#rainbowGradientStep2)"
+          strokeWidth="4"
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{ 
+            opacity: animationPhase >= 2 ? 1 : 0,
+            scale: animationPhase >= 2 ? 1 : 0
+          }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 20px #a855f7) drop-shadow(0 0 40px rgba(168, 85, 247, 0.5))',
+          }}
+        />
+        {/* Inner prism glow */}
+        <motion.path
+          d={`M ${lens2X - 25} ${lens2Y - 35} L ${lens2X + 25} ${lens2Y - 35} L ${lens2X} ${lens2Y + 35} Z`}
+          fill="rgba(168, 85, 247, 0.15)"
+          initial={{ opacity: 0 }}
+          animate={{ 
+            opacity: animationPhase >= 2 ? [0.2, 0.5, 0.2] : 0,
+          }}
+          transition={{ 
+            duration: 2,
+            repeat: animationPhase >= 2 ? Infinity : 0,
+            ease: "easeInOut"
+          }}
+        />
+        
+        {/* Incident ray 2 - enhanced */}
+        <motion.line
+          x1={ray2StartX}
+          y1={ray2StartY}
+          x2={lens2X - 35}
+          y2={lens2Y - 25}
+          stroke="#fbbf24"
+          strokeWidth="4"
+          strokeLinecap="round"
+          markerEnd="url(#arrowhead-yellow-step2)"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: animationPhase >= 1 ? 1 : 0 }}
+          transition={{ duration: 0.8, delay: 0.1, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #fbbf24) drop-shadow(0 0 15px rgba(251, 191, 36, 0.6))',
+          }}
+        />
+        
+        {/* Refracted rays 2 - rainbow colors (enhanced with more colors) */}
+        {/* Red ray */}
+        <motion.line
+          x1={lens2X + 25}
+          y1={lens2Y + 25}
+          x2={ray2EndX - 30}
+          y2={ray2EndY - 15}
+          stroke="#ef4444"
+          strokeWidth="3"
+          strokeLinecap="round"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ 
+            pathLength: animationPhase >= 3 ? 1 : 0,
+            opacity: animationPhase >= 3 ? 1 : 0
+          }}
+          transition={{ duration: 0.7, delay: 0.3, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #ef4444) drop-shadow(0 0 12px rgba(239, 68, 68, 0.6))',
+          }}
+        />
+        {/* Orange ray */}
+        <motion.line
+          x1={lens2X + 25}
+          y1={lens2Y + 25}
+          x2={ray2EndX - 15}
+          y2={ray2EndY - 8}
+          stroke="#f97316"
+          strokeWidth="3"
+          strokeLinecap="round"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ 
+            pathLength: animationPhase >= 3 ? 1 : 0,
+            opacity: animationPhase >= 3 ? 1 : 0
+          }}
+          transition={{ duration: 0.7, delay: 0.35, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #f97316)',
+          }}
+        />
+        {/* Blue ray */}
+        <motion.line
+          x1={lens2X + 25}
+          y1={lens2Y + 25}
+          x2={ray2EndX}
+          y2={ray2EndY}
+          stroke="#3b82f6"
+          strokeWidth="3"
+          strokeLinecap="round"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ 
+            pathLength: animationPhase >= 3 ? 1 : 0,
+            opacity: animationPhase >= 3 ? 1 : 0
+          }}
+          transition={{ duration: 0.7, delay: 0.4, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #3b82f6) drop-shadow(0 0 12px rgba(59, 130, 246, 0.6))',
+          }}
+        />
+        {/* Violet ray */}
+        <motion.line
+          x1={lens2X + 25}
+          y1={lens2Y + 25}
+          x2={ray2EndX + 25}
+          y2={ray2EndY + 15}
+          stroke="#8b5cf6"
+          strokeWidth="3"
+          strokeLinecap="round"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ 
+            pathLength: animationPhase >= 3 ? 1 : 0,
+            opacity: animationPhase >= 3 ? 1 : 0
+          }}
+          transition={{ duration: 0.7, delay: 0.5, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #8b5cf6) drop-shadow(0 0 12px rgba(139, 92, 246, 0.6))',
+          }}
+        />
+        
+        {/* Glow at prism intersection */}
+        <motion.circle
+          cx={lens2X + 25}
+          cy={lens2Y + 25}
+          r="10"
+          fill="url(#rainbowGradientStep2)"
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{
+            opacity: animationPhase >= 3 ? [0, 1, 0.8, 1] : 0,
+            scale: animationPhase >= 3 ? [0, 1.3, 1, 1.3] : 0,
+          }}
+          transition={{
+            duration: 2,
+            delay: animationPhase >= 3 ? 0.4 : 10,
+            repeat: animationPhase >= 3 ? Infinity : 0,
+            repeatDelay: 0.5,
+          }}
+          style={{
+            filter: 'drop-shadow(0 0 20px rgba(168, 85, 247, 0.8))',
+          }}
+        />
+        
+        {/* Label: Prism - enhanced */}
+        <motion.text
+          x={lens2X - 30}
+          y="300"
+          fill="#a855f7"
+          fontSize="16"
+          fontWeight="bold"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ 
+            opacity: animationPhase >= 4 ? 1 : 0,
+            y: animationPhase >= 4 ? 0 : 10
+          }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #a855f7) drop-shadow(0 0 15px rgba(168, 85, 247, 0.6))',
+          }}
+        >
+          Prism 🌈
+        </motion.text>
+        
+        {/* LENS 3: Water (Right) - Enhanced (changed from Boundary) */}
+        {/* Water surface line with enhanced glow */}
+        <motion.line
+          x1={lens3X - 60}
+          y1={lens3Y}
+          x2={lens3X + 60}
+          y2={lens3Y}
+          stroke="#3b82f6"
+          strokeWidth="5"
+          strokeLinecap="round"
+          initial={{ opacity: 0, scaleX: 0 }}
+          animate={{ 
+            opacity: animationPhase >= 2 ? 1 : 0,
+            scaleX: animationPhase >= 2 ? 1 : 0
+          }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 15px #3b82f6) drop-shadow(0 0 30px rgba(59, 130, 246, 0.6))',
+          }}
+        />
+        {/* Additional glow line */}
+        <motion.line
+          x1={lens3X - 60}
+          y1={lens3Y}
+          x2={lens3X + 60}
+          y2={lens3Y}
+          stroke="#3b82f6"
+          strokeWidth="2"
+          strokeLinecap="round"
+          opacity="0.5"
+          initial={{ opacity: 0, scaleX: 0 }}
+          animate={{ 
+            opacity: animationPhase >= 2 ? 0.5 : 0,
+            scaleX: animationPhase >= 2 ? 1 : 0
+          }}
+          transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
+          style={{
+            filter: 'blur(4px)',
+          }}
+        />
+        {/* Water region indicator (below the line) */}
+        <motion.rect
+          x={lens3X - 60}
+          y={lens3Y}
+          width="120"
+          height="80"
+          fill="rgba(59, 130, 246, 0.1)"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: animationPhase >= 2 ? 1 : 0 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+        />
+        
+        {/* Incident ray 3 - enhanced */}
+        <motion.line
+          x1={ray3StartX}
+          y1={ray3StartY}
+          x2={lens3X}
+          y2={lens3Y - 25}
+          stroke="#fbbf24"
+          strokeWidth="4"
+          strokeLinecap="round"
+          markerEnd="url(#arrowhead-yellow-step2)"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: animationPhase >= 1 ? 1 : 0 }}
+          transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #fbbf24) drop-shadow(0 0 15px rgba(251, 191, 36, 0.6))',
+          }}
+        />
+        
+        {/* Refracted ray 3 - bends down with enhanced glow (blue for water) */}
+        <motion.line
+          x1={lens3X}
+          y1={lens3Y + 25}
+          x2={ray3EndX}
+          y2={ray3EndY}
+          stroke="#3b82f6"
+          strokeWidth="4"
+          strokeLinecap="round"
+          markerEnd="url(#arrowhead-blue-step2)"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ 
+            pathLength: animationPhase >= 3 ? 1 : 0,
+            opacity: animationPhase >= 3 ? 1 : 0
+          }}
+          transition={{ duration: 0.8, delay: 0.4, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #3b82f6) drop-shadow(0 0 15px rgba(59, 130, 246, 0.6))',
+          }}
+        />
+        
+        {/* Hit point glow for water surface - enhanced */}
+        <motion.circle
+          cx={lens3X}
+          cy={lens3Y}
+          r="12"
+          fill="#3b82f6"
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{
+            opacity: animationPhase >= 3 ? [0, 1, 0.9, 1] : 0,
+            scale: animationPhase >= 3 ? [0, 1.3, 1, 1.3] : 0,
+          }}
+          transition={{
+            duration: 2,
+            delay: animationPhase >= 3 ? 0.4 : 10,
+            repeat: animationPhase >= 3 ? Infinity : 0,
+            repeatDelay: 0.5,
+          }}
+          style={{
+            filter: 'drop-shadow(0 0 25px #3b82f6) drop-shadow(0 0 50px rgba(59, 130, 246, 0.8))',
+          }}
+        />
+        {/* Outer glow ring */}
+        <motion.circle
+          cx={lens3X}
+          cy={lens3Y}
+          r="18"
+          fill="none"
+          stroke="#3b82f6"
+          strokeWidth="2"
+          opacity="0.4"
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{
+            opacity: animationPhase >= 3 ? [0, 0.4, 0.2, 0.4] : 0,
+            scale: animationPhase >= 3 ? [0, 1.2, 1, 1.2] : 0,
+          }}
+          transition={{
+            duration: 2,
+            delay: animationPhase >= 3 ? 0.4 : 10,
+            repeat: animationPhase >= 3 ? Infinity : 0,
+            repeatDelay: 0.5,
+          }}
+        />
+        
+        {/* Label: Boundary - enhanced */}
+        <motion.text
+          x={lens3X - 40}
+          y="300"
+          fill="#46D6FF"
+          fontSize="16"
+          fontWeight="bold"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ 
+            opacity: animationPhase >= 4 ? 1 : 0,
+            y: animationPhase >= 4 ? 0 : 10
+          }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          style={{
+            filter: 'drop-shadow(0 0 8px #46D6FF) drop-shadow(0 0 15px rgba(70, 214, 255, 0.6))',
+          }}
+        >
+          Boundary
+        </motion.text>
+        
+      </svg>
+    </motion.div>
+  );
+}
+
+// Lumina Speech Bubble Component
+function LuminaBubble({ message }: { message: string }) {
+  // For Step 1, use special 3-box layout (handled separately in render)
+  if (message.includes("Watch what happens when light moves from air into glass")) {
+    return null; // Step1TextBoxes will be rendered separately
+  }
+  
+  // For Step 2, use special glassmorphic box (handled separately in render)
+  if (message.includes("This line is the boundary between two materials")) {
+    return null; // Step2TextBox will be rendered separately
+  }
+  
+  // For other steps, split by double newlines
+  const paragraphs = message.split(/\n\n+/).filter(p => p.trim().length > 0);
+  
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.8, y: 10 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      className="flex items-start gap-3 mb-4"
+    >
+      <Lumina size="small" />
+      <div className="bg-[#0B1526]/95 backdrop-blur-md border-2 border-cyan-400 rounded-2xl px-4 py-3 shadow-[0_0_30px_rgba(34,211,238,0.5)] max-w-md">
+        <div className="flex flex-col space-y-3 text-center leading-relaxed">
+          {paragraphs.map((paragraph, index) => (
+            <motion.p
+              key={index}
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.1 }}
+              className="text-cyan-100 text-sm"
+              dangerouslySetInnerHTML={{
+                __html: paragraph.trim().replace(/\*\*(.*?)\*\*/g, '<span class="font-bold text-cyan-300" style="text-shadow: 0 0 10px rgba(34, 211, 238, 0.8);">$1</span>')
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// Canvas Drop Zone Component for Step 4
+function CanvasDropZone({ 
+  currentStep, 
+  boundaryPlaced, 
+  onBoundaryDropped,
+  children 
+}: { 
+  currentStep: Step; 
+  boundaryPlaced: boolean; 
+  onBoundaryDropped: () => void;
+  children: React.ReactNode;
+}) {
+  const [{ isOver }, drop] = useDrop(() => ({
+    accept: 'optical-element',
+    canDrop: () => currentStep === 4 && !boundaryPlaced,
+    drop: (item: any) => {
+      if (item.type === 'boundary' && currentStep === 4 && !boundaryPlaced) {
+        onBoundaryDropped();
+      }
+    },
+    collect: (monitor) => ({
+      isOver: monitor.isOver() && monitor.canDrop(),
+    }),
+  }), [currentStep, boundaryPlaced, onBoundaryDropped]);
+
+  return (
+    <div
+      ref={(node) => {
+        drop(node);
+      }}
+      className="relative"
+      style={{
+        opacity: isOver ? 0.9 : 1,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+// Enhanced Instruction Display for Step 3 - Similar to Reflection Tutorial
+function Step3Instructions() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.2 }}
+      className="w-full max-w-7xl mx-auto mb-6 px-4"
+    >
+      <div className="bg-gradient-to-br from-slate-900/95 via-slate-800/95 to-slate-900/95 backdrop-blur-xl border-2 border-cyan-400/60 rounded-3xl p-6 md:p-8 shadow-[0_0_40px_rgba(34,211,238,0.4),inset_0_0_60px_rgba(34,211,238,0.05)] overflow-hidden">
+        <div className="flex items-center gap-3 mb-6 flex-wrap">
+          <motion.div
+            animate={{
+              scale: [1, 1.1, 1],
+            }}
+            transition={{
+              duration: 2,
+              repeat: Infinity,
+            }}
+          >
+            <Lumina size="small" />
+          </motion.div>
+          <h4 className="text-2xl md:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-blue-300 to-purple-300" style={{ letterSpacing: '0.5px' }}>
+            Your Game Layout
+          </h4>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6">
+          {/* Left Panel */}
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3 }}
+            className="flex items-start gap-4 p-5 rounded-xl bg-gradient-to-br from-cyan-900/25 to-blue-900/25 border-2 border-cyan-500/40 hover:border-cyan-400/60 transition-all min-w-0"
+          >
+            <div className="flex-shrink-0 mt-0.5">
+              <motion.div 
+                className="w-4 h-4 rounded-full bg-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.9)]"
+                animate={{
+                  scale: [1, 1.2, 1],
+                  opacity: [0.8, 1, 0.8],
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                }}
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-cyan-200 font-bold text-lg md:text-xl mb-2 break-words" style={{ letterSpacing: '0.3px' }}>
+                On the left:
+              </p>
+              <p className="text-slate-200 text-base md:text-lg leading-relaxed font-medium break-words">
+                <span className="font-bold text-cyan-300">Tools panel</span> with boundaries, prisms, and lenses
+              </p>
+            </div>
+          </motion.div>
+
+          {/* Center Panel */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 }}
+            className="flex items-start gap-4 p-5 rounded-xl bg-gradient-to-br from-purple-900/25 to-pink-900/25 border-2 border-purple-500/40 hover:border-purple-400/60 transition-all min-w-0"
+          >
+            <div className="flex-shrink-0 mt-0.5">
+              <motion.div 
+                className="w-4 h-4 rounded-full bg-purple-400 shadow-[0_0_15px_rgba(168,85,247,0.9)]"
+                animate={{
+                  scale: [1, 1.2, 1],
+                  opacity: [0.8, 1, 0.8],
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                  delay: 0.3,
+                }}
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-purple-200 font-bold text-lg md:text-xl mb-2 break-words" style={{ letterSpacing: '0.3px' }}>
+                In the center:
+              </p>
+              <p className="text-slate-200 text-base md:text-lg leading-relaxed font-medium break-words">
+                The <span className="font-bold text-purple-300">game grid</span> where you place boundaries
+              </p>
+            </div>
+          </motion.div>
+
+          {/* Right Panel */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.7 }}
+            className="flex items-start gap-4 p-5 rounded-xl bg-gradient-to-br from-pink-900/25 to-rose-900/25 border-2 border-pink-500/40 hover:border-pink-400/60 transition-all min-w-0"
+          >
+            <div className="flex-shrink-0 mt-0.5">
+              <motion.div 
+                className="w-4 h-4 rounded-full bg-pink-400 shadow-[0_0_15px_rgba(244,114,182,0.9)]"
+                animate={{
+                  scale: [1, 1.2, 1],
+                  opacity: [0.8, 1, 0.8],
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                  delay: 0.6,
+                }}
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-pink-200 font-bold text-lg md:text-xl mb-2 break-words" style={{ letterSpacing: '0.3px' }}>
+                On the right:
+              </p>
+              <p className="text-slate-200 text-base md:text-lg leading-relaxed font-medium break-words">
+                <span className="font-bold text-pink-300">Timer</span>, <span className="font-bold text-pink-300">Learning Focus</span>, and game info
+              </p>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// Enhanced Instruction Display for Step 4
+function Step4Instructions() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.2 }}
+      className="w-full max-w-5xl mx-auto mb-6 px-4"
+    >
+      <div className="bg-gradient-to-br from-slate-900/95 via-slate-800/95 to-slate-900/95 backdrop-blur-xl border-2 border-cyan-400/60 rounded-3xl p-6 md:p-8 shadow-[0_0_40px_rgba(34,211,238,0.4),inset_0_0_60px_rgba(34,211,238,0.05)] overflow-hidden">
+        <div className="flex items-center gap-3 mb-4 flex-wrap">
+          <motion.div
+            animate={{
+              scale: [1, 1.1, 1],
+            }}
+            transition={{
+              duration: 2,
+              repeat: Infinity,
+            }}
+          >
+            <Lumina size="small" />
+          </motion.div>
+          <h4 className="text-xl md:text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-300 via-indigo-300 to-purple-300" style={{ letterSpacing: '0.5px' }}>
+            Try it yourself!
+          </h4>
+        </div>
+        
+        <div className="space-y-3">
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3 }}
+            className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-cyan-900/30 to-blue-900/30 border-2 border-cyan-500/50"
+          >
+            <div className="flex-shrink-0 mt-1">
+              <motion.div 
+                className="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.9)]"
+                animate={{
+                  scale: [1, 1.3, 1],
+                  opacity: [0.8, 1, 0.8],
+                }}
+                transition={{
+                  duration: 1.5,
+                  repeat: Infinity,
+                }}
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-slate-200 text-base md:text-lg leading-relaxed font-medium break-words">
+                <span className="font-bold text-cyan-300">Drag the boundary</span> from the Tools panel onto the grid
+              </p>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.5 }}
+            className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-purple-900/30 to-pink-900/30 border-2 border-purple-500/50"
+          >
+            <div className="flex-shrink-0 mt-1">
+              <motion.div 
+                className="w-3 h-3 rounded-full bg-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.9)]"
+                animate={{
+                  scale: [1, 1.3, 1],
+                  opacity: [0.8, 1, 0.8],
+                }}
+                transition={{
+                  duration: 1.5,
+                  repeat: Infinity,
+                  delay: 0.3,
+                }}
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-slate-200 text-base md:text-lg leading-relaxed font-medium break-words">
+                Watch how the <span className="font-bold text-purple-300">light beam bends</span> when you place it!
+              </p>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// Refraction Scene Component
+function RefractionScene({
+  step,
+  beamProgress,
+  boundaryPosition,
+  boundaryAngle,
+  boundaryPlaced,
+  showGhostPath,
+  showAngles,
+  showFish,
+  fishHit,
+  onBeamEnd,
+  boundaryGlow,
+  n1,
+  n2,
+}: {
+  step: Step;
+  beamProgress: number;
+  boundaryPosition: Point;
+  boundaryAngle: number;
+  boundaryPlaced: boolean;
+  showGhostPath: boolean;
+  showAngles: boolean;
+  showFish: boolean;
+  fishHit: boolean;
+  onBeamEnd?: () => void;
+  boundaryGlow: boolean;
+  n1: number;
+  n2: number;
+}) {
+  const calculateBeamPath = useCallback(() => {
+    if (step === 1) {
+      return [
+        { x: LIGHT_SOURCE.x, y: LIGHT_SOURCE.y },
+        { x: CANVAS_WIDTH - 50, y: LIGHT_SOURCE.y },
+      ];
+    }
+
+    if (!boundaryPlaced) {
+      return [
+        { x: LIGHT_SOURCE.x, y: LIGHT_SOURCE.y },
+        { x: CANVAS_WIDTH - 50, y: LIGHT_SOURCE.y },
+      ];
+    }
+
+    const boundaryCenter = boundaryPlaced ? BOUNDARY_DROP_ZONE : boundaryPosition;
+    const angleRad = (boundaryAngle * Math.PI) / 180;
+    
+    // Incident ray (from light source, horizontal to the right)
+    const incidentStart = new Vec2(LIGHT_SOURCE.x, LIGHT_SOURCE.y);
+    const incidentDir = new Vec2(1, 0);
+    
+    // Boundary line: rotated horizontal line
+    const cos = Math.cos(angleRad);
+    const sin = Math.sin(angleRad);
+    const halfLength = BOUNDARY_LENGTH / 2;
+    
+    const boundaryStart = new Vec2(
+      boundaryCenter.x - halfLength * cos,
+      boundaryCenter.y - halfLength * sin
+    );
+    const boundaryEnd = new Vec2(
+      boundaryCenter.x + halfLength * cos,
+      boundaryCenter.y + halfLength * sin
+    );
+    
+    // Normal vector (perpendicular to boundary, pointing upward)
+    const normal = new Vec2(-sin, cos).norm();
+    
+    // Find intersection point of incident ray with boundary
+    const boundaryVec = boundaryEnd.sub(boundaryStart);
+    const toStart = incidentStart.sub(boundaryStart);
+    const cross1 = boundaryVec.x * toStart.y - boundaryVec.y * toStart.x;
+    const cross2 = boundaryVec.x * incidentDir.y - boundaryVec.y * incidentDir.x;
+    
+    if (Math.abs(cross2) < 1e-10) {
+      // Parallel, no intersection
+      return [
+        { x: LIGHT_SOURCE.x, y: LIGHT_SOURCE.y },
+        { x: CANVAS_WIDTH - 50, y: LIGHT_SOURCE.y },
+      ];
+    }
+    
+    const t = cross1 / cross2;
+    const intersection = incidentStart.add(incidentDir.mul(t));
+    
+    // Check if intersection is within boundary segment
+    const toIntersection = intersection.sub(boundaryStart);
+    const dot = boundaryVec.dot(toIntersection);
+    const boundaryLenSq = boundaryVec.lenSq();
+    
+    if (dot < 0 || dot > boundaryLenSq) {
+      return [
+        { x: LIGHT_SOURCE.x, y: LIGHT_SOURCE.y },
+        { x: CANVAS_WIDTH - 50, y: LIGHT_SOURCE.y },
+      ];
+    }
+    
+    const hitPoint = { x: intersection.x, y: intersection.y };
+    
+    // Calculate incident angle from normal
+    const incidentAngleFromNormal = Math.acos(Math.max(-1, Math.min(1, -incidentDir.dot(normal))));
+    
+    // Refract using Snell's Law
+    const refractionResult = refract(incidentDir, normal, n1, n2);
+    
+    if (refractionResult.tir) {
+      // Total Internal Reflection - show reflected ray
+      const reflectedDir = refractionResult.dir;
+      const reflectedEnd = intersection.add(reflectedDir.mul(300));
+      return {
+        path: [
+          { x: LIGHT_SOURCE.x, y: LIGHT_SOURCE.y },
+          hitPoint,
+          { x: reflectedEnd.x, y: reflectedEnd.y },
+        ],
+        hitPoint,
+        normal: { x: normal.x, y: normal.y },
+        incidentDir: { x: incidentDir.x, y: incidentDir.y },
+        refractedDir: { x: reflectedDir.x, y: reflectedDir.y },
+        incidentAngleFromNormal,
+        refractedAngleFromNormal: incidentAngleFromNormal, // For TIR, angles are equal
+        isTIR: true,
+      };
+    }
+    
+    // Refracted ray
+    const refractedDir = refractionResult.dir;
+    const refractedEnd = intersection.add(refractedDir.mul(300));
+    
+    return {
+      path: [
+        { x: LIGHT_SOURCE.x, y: LIGHT_SOURCE.y },
+        hitPoint,
+        { x: refractedEnd.x, y: refractedEnd.y },
+      ],
+      hitPoint,
+      normal: { x: normal.x, y: normal.y },
+      incidentDir: { x: incidentDir.x, y: incidentDir.y },
+      refractedDir: { x: refractedDir.x, y: refractedDir.y },
+      incidentAngleFromNormal,
+      refractedAngleFromNormal: Math.acos(Math.max(-1, Math.min(1, refractedDir.dot(normal)))),
+      isTIR: false,
+    };
+  }, [step, boundaryPosition, boundaryAngle, boundaryPlaced, n1, n2]);
+
+  const beamData = calculateBeamPath();
+  const beamPath = Array.isArray(beamData) ? beamData : beamData.path;
+  const beamEnd = beamPath[beamPath.length - 1];
+  const hitPoint = Array.isArray(beamData) ? null : beamData.hitPoint;
+  const normal = Array.isArray(beamData) ? null : beamData.normal;
+  const incidentDir = Array.isArray(beamData) ? null : beamData.incidentDir;
+  const refractedDir = Array.isArray(beamData) ? null : beamData.refractedDir;
+  const thetaI = Array.isArray(beamData) ? 0 : (beamData.incidentAngleFromNormal * 180) / Math.PI;
+  const thetaR = Array.isArray(beamData) ? 0 : (beamData.refractedAngleFromNormal * 180) / Math.PI;
+  const isTIR = Array.isArray(beamData) ? false : beamData.isTIR;
+
+  useEffect(() => {
+    if (step === 7 && showFish && beamProgress > 0.8) {
+      const distance = Math.sqrt((beamEnd.x - CRYSTAL_FISH_POSITION.x) ** 2 + (beamEnd.y - CRYSTAL_FISH_POSITION.y) ** 2);
+      if (distance < 60 && onBeamEnd) {
+        setTimeout(() => onBeamEnd(), 200);
+      }
+    }
+  }, [step, showFish, beamProgress, beamEnd, onBeamEnd]);
+
+  // Helper function to draw angle arc
+  const drawAngleArc = (
+    center: Point,
+    normalAngle: number,
+    angle: number,
+    side: 1 | -1,
+    radius: number
+  ): string => {
+    const start = normalAngle;
+    const end = normalAngle + side * angle;
+    const x1 = center.x + radius * Math.cos(start);
+    const y1 = center.y + radius * Math.sin(start);
+    const x2 = center.x + radius * Math.cos(end);
+    const y2 = center.y + radius * Math.sin(end);
+    const largeArc = Math.abs(end - start) > Math.PI ? 1 : 0;
+    return `M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} ${side > 0 ? 1 : 0} ${x2} ${y2}`;
+  };
+
+  return (
+    <>
+    <svg 
+      className="absolute inset-0 w-full h-full"
+      viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
+      preserveAspectRatio="xMidYMid meet"
+      style={{
+        pointerEvents: 'none',
+      }}
+    >
+      
+      {/* Drop zone circle (Steps 4 & 5) */}
+      {step === 4 && !boundaryPlaced && (
+        <motion.circle
+          cx={BOUNDARY_DROP_ZONE.x}
+          cy={BOUNDARY_DROP_ZONE.y}
+          r="60"
+          fill="none"
+          stroke="#46D6FF"
+          strokeWidth="3"
+          strokeDasharray="8 8"
+          opacity={0.7}
+          animate={{
+            scale: [1, 1.1, 1],
+            opacity: [0.5, 0.9, 0.5],
+          }}
+          transition={{
+            duration: 1.5,
+            repeat: Infinity,
+          }}
+        />
+      )}
+
+      {/* Ghost path (Step 6) */}
+      {showGhostPath && step >= 6 && hitPoint && !isTIR && (
+        <motion.path
+          d={`M ${LIGHT_SOURCE.x} ${LIGHT_SOURCE.y} L ${hitPoint.x} ${hitPoint.y} L ${CRYSTAL_FISH_POSITION.x} ${CRYSTAL_FISH_POSITION.y}`}
+          stroke="#8b5cf6"
+          strokeWidth="4"
+          strokeDasharray="12 8"
+          fill="none"
+          opacity={0.6}
+          animate={{
+            opacity: [0.4, 0.8, 0.4],
+          }}
+          transition={{
+            duration: 1.5,
+            repeat: Infinity,
+          }}
+        />
+      )}
+
+      {/* Normal line (Step 6+) */}
+      {showAngles && hitPoint && normal && (
+        <motion.line
+          x1={hitPoint.x - normal.x * 80}
+          y1={hitPoint.y - normal.y * 80}
+          x2={hitPoint.x + normal.x * 80}
+          y2={hitPoint.y + normal.y * 80}
+          stroke="#ffffff"
+          strokeWidth="2"
+          strokeDasharray="6 4"
+          opacity={0.8}
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: 0.8 }}
+        />
+      )}
+
+      {/* Material labels for Step 2 - Air and Glass */}
+      {step === 2 && boundaryPlaced && (
+        <>
+          <text
+            x="50"
+            y="100"
+            fill="#fbbf24"
+            fontSize="18"
+            fontWeight="bold"
+            style={{
+              filter: 'drop-shadow(0 0 8px #fbbf24)',
+            }}
+          >
+            Air (n = 1.00)
+          </text>
+          <text
+            x="50"
+            y="450"
+            fill="#46D6FF"
+            fontSize="18"
+            fontWeight="bold"
+            style={{
+              filter: 'drop-shadow(0 0 8px #46D6FF)',
+            }}
+          >
+            Glass (n = 1.50)
+          </text>
+        </>
+      )}
+
+      {/* Boundary line */}
+      {(step >= 2) && boundaryPlaced && (() => {
+        const pos = BOUNDARY_DROP_ZONE;
+        const angleRad = (boundaryAngle * Math.PI) / 180;
+        const cos = Math.cos(angleRad);
+        const sin = Math.sin(angleRad);
+        const halfLength = BOUNDARY_LENGTH / 2;
+        
+        const startX = pos.x - halfLength * cos;
+        const startY = pos.y - halfLength * sin;
+        const endX = pos.x + halfLength * cos;
+        const endY = pos.y + halfLength * sin;
+        
+        return (
+          <>
+            {boundaryGlow && (
+              <motion.line
+                x1={startX}
+                y1={startY}
+                x2={endX}
+                y2={endY}
+                stroke="#46D6FF"
+                strokeWidth="8"
+                opacity={0.4}
+                animate={{
+                  opacity: [0.4, 0.8, 0.4],
+                }}
+                transition={{
+                  duration: 0.5,
+                  repeat: Infinity,
+                }}
+              />
+            )}
+            <motion.line
+              x1={startX}
+              y1={startY}
+              x2={endX}
+              y2={endY}
+              stroke="#46D6FF"
+              strokeWidth="6"
+              initial={step === 2 || (step === 4 && boundaryPlaced) ? { opacity: 0, scale: 0.8 } : {}}
+              animate={step === 2 || (step === 4 && boundaryPlaced) ? { 
+                opacity: 1, 
+                scale: 1,
+              } : {}}
+              transition={{ 
+                duration: 0.5,
+                type: 'spring',
+                stiffness: 200,
+              }}
+              style={{
+                filter: 'drop-shadow(0 0 15px #46D6FF), drop-shadow(0 0 30px rgba(70, 214, 255, 0.4))',
+              }}
+            />
+          </>
+        );
+      })()}
+
+      {/* Normal line for Step 2 - shows reference line */}
+      {step === 2 && hitPoint && normal && (
+        <motion.line
+          x1={hitPoint.x - normal.x * 60}
+          y1={hitPoint.y - normal.y * 60}
+          x2={hitPoint.x + normal.x * 60}
+          y2={hitPoint.y + normal.y * 60}
+          stroke="#ffffff"
+          strokeWidth="2"
+          strokeDasharray="6 4"
+          opacity={0.7}
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ pathLength: 1, opacity: 0.7 }}
+          transition={{ delay: 1.2, duration: 0.5 }}
+          style={{
+            filter: 'drop-shadow(0 0 4px rgba(255, 255, 255, 0.4))',
+          }}
+        />
+      )}
+
+      {/* Glowing refraction point for Step 2 */}
+      {step === 2 && hitPoint && beamProgress > 0.4 && (
+        <motion.circle
+          cx={hitPoint.x}
+          cy={hitPoint.y}
+          r="12"
+          fill="#46D6FF"
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{
+            opacity: [0, 1, 0.9, 1],
+            scale: [0, 1.6, 1.4, 1.6],
+          }}
+          transition={{
+            duration: 1.5,
+            delay: 1.5,
+            repeat: Infinity,
+            repeatDelay: 0.5,
+          }}
+          style={{
+            filter: 'drop-shadow(0 0 25px #46D6FF), drop-shadow(0 0 50px rgba(70, 214, 255, 0.7))',
+          }}
+        />
+      )}
+
+      {/* Beam */}
+      {beamProgress > 0 && (
+        <>
+          {/* Incident beam (yellow) */}
+          {beamPath.length > 0 && (
+            <motion.line
+              x1={beamPath[0].x}
+              y1={beamPath[0].y}
+              x2={beamPath[1].x}
+              y2={beamPath[1].y}
+              stroke="#fbbf24"
+              strokeWidth={step === 2 ? "4" : "6"}
+              strokeLinecap="round"
+              initial={{ pathLength: 0 }}
+              animate={{ 
+                pathLength: beamProgress < 0.5 ? beamProgress * 2 : 1 
+              }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+              style={{
+                filter: 'drop-shadow(0 0 10px #fbbf24), drop-shadow(0 0 20px rgba(251, 191, 36, 0.4))',
+              }}
+            />
+          )}
+          
+          {/* Refracted/Reflected beam (cyan or yellow for TIR) */}
+          {beamPath.length > 2 && (
+            <motion.line
+              x1={beamPath[1].x}
+              y1={beamPath[1].y}
+              x2={beamPath[2].x}
+              y2={beamPath[2].y}
+              stroke={isTIR ? "#fbbf24" : "#46D6FF"}
+              strokeWidth={step === 2 ? "4" : "6"}
+              strokeLinecap="round"
+              strokeDasharray={isTIR ? "8 4" : "none"}
+              initial={{ pathLength: 0 }}
+              animate={{ 
+                pathLength: beamProgress > 0.5 ? (beamProgress - 0.5) * 2 : 0
+              }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+              style={{
+                filter: isTIR 
+                  ? 'drop-shadow(0 0 10px #fbbf24), drop-shadow(0 0 20px rgba(251, 191, 36, 0.4))'
+                  : 'drop-shadow(0 0 10px #46D6FF), drop-shadow(0 0 20px rgba(70, 214, 255, 0.4))',
+              }}
+            />
+          )}
+        </>
+      )}
+
+      {/* Angle arcs (Step 6+) */}
+      {showAngles && hitPoint && normal && incidentDir && refractedDir && thetaI > 0 && !isTIR && (() => {
+        const normalAngle = Math.atan2(normal.y, normal.x);
+        const arcRadius = 35;
+        
+        // Incident arc (air side, opposite to normal)
+        const incidentArcPath = drawAngleArc(
+          hitPoint,
+          normalAngle,
+          (thetaI * Math.PI) / 180,
+          -1,
+          arcRadius
+        );
+        
+        // Refracted arc (water side, same side as normal)
+        const refractedArcPath = drawAngleArc(
+          hitPoint,
+          normalAngle,
+          (thetaR * Math.PI) / 180,
+          1,
+          arcRadius
+        );
+        
+        // Label positions
+        const label1Angle = normalAngle - (thetaI * Math.PI) / 180 / 2;
+        const label2Angle = normalAngle + (thetaR * Math.PI) / 180 / 2;
+        const label1Pos = {
+          x: hitPoint.x + (arcRadius + 15) * Math.cos(label1Angle),
+          y: hitPoint.y + (arcRadius + 15) * Math.sin(label1Angle),
+        };
+        const label2Pos = {
+          x: hitPoint.x + (arcRadius + 15) * Math.cos(label2Angle),
+          y: hitPoint.y + (arcRadius + 15) * Math.sin(label2Angle),
+        };
+        
+        return (
+          <>
+            <motion.path
+              d={incidentArcPath}
+              stroke="#fbbf24"
+              strokeWidth="3"
+              fill="none"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 0.8, delay: 0.5 }}
+              style={{
+                filter: 'drop-shadow(0 0 8px #fbbf24)',
+              }}
+            />
+            <motion.path
+              d={refractedArcPath}
+              stroke="#46D6FF"
+              strokeWidth="3"
+              fill="none"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 0.8, delay: 0.7 }}
+              style={{
+                filter: 'drop-shadow(0 0 8px #46D6FF)',
+              }}
+            />
+            <motion.text
+              x={label1Pos.x}
+              y={label1Pos.y}
+              fill="#fbbf24"
+              fontSize="16"
+              fontWeight="bold"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1 }}
+              style={{
+                filter: 'drop-shadow(0 0 8px #fbbf24)',
+                textAnchor: 'middle',
+              }}
+            >
+              θᵢ = {Math.round(thetaI)}°
+            </motion.text>
+            <motion.text
+              x={label2Pos.x}
+              y={label2Pos.y}
+              fill="#46D6FF"
+              fontSize="16"
+              fontWeight="bold"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.2 }}
+              style={{
+                filter: 'drop-shadow(0 0 8px #46D6FF)',
+                textAnchor: 'middle',
+              }}
+            >
+              θᵣ = {Math.round(thetaR)}°
+            </motion.text>
+          </>
+        );
+      })()}
+
+      {/* Medium labels (Step 6+) */}
+      {showAngles && hitPoint && normal && (
+        <>
+          <text
+            x={hitPoint.x - normal.x * 100}
+            y={hitPoint.y - normal.y * 100}
+            fill="#fbbf24"
+            fontSize="14"
+            fontWeight="bold"
+            textAnchor="middle"
+            style={{
+              filter: 'drop-shadow(0 0 8px #fbbf24)',
+            }}
+          >
+            Air (n₁ = {n1.toFixed(2)})
+          </text>
+          <text
+            x={hitPoint.x + normal.x * 100}
+            y={hitPoint.y + normal.y * 100}
+            fill="#46D6FF"
+            fontSize="14"
+            fontWeight="bold"
+            textAnchor="middle"
+            style={{
+              filter: 'drop-shadow(0 0 8px #46D6FF)',
+            }}
+          >
+            Glass (n₂ = {n2.toFixed(2)})
+          </text>
+        </>
+      )}
+
+      {/* Light Source */}
+      <circle
+        cx={LIGHT_SOURCE.x}
+        cy={LIGHT_SOURCE.y}
+        r="20"
+        fill="#fbbf24"
+        style={{
+          filter: 'drop-shadow(0 0 15px #fbbf24)',
+        }}
+      />
+    </svg>
+    {/* Crystal Fish */}
+    {showFish && step >= 10 && (
+      <div
+        className="absolute pointer-events-none"
+        style={{
+          left: `${CRYSTAL_FISH_POSITION.x - 32}px`,
+          top: `${CRYSTAL_FISH_POSITION.y - 32}px`,
+          width: '64px',
+          height: '64px',
+        }}
+      >
+        <CrystalBat
+          position={{ x: 32, y: 32 }}
+          isHit={fishHit}
+          onHitComplete={() => {}}
+          levelId={3}
+          hp={1}
+          initialX={32}
+          showWeaknessBadge={false}
+        />
+      </div>
+    )}
+    </>
+  );
+}
+
+export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: RefractionTutorialProps) {
+  const [currentStep, setCurrentStep] = useState<Step>(1);
+  const [beamProgress, setBeamProgress] = useState(0);
+  const [boundaryPosition, setBoundaryPosition] = useState<Point>({ x: 150, y: 150 });
+  const [boundaryAngle, setBoundaryAngle] = useState(0);
+  const [boundaryPlaced, setBoundaryPlaced] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [showGhostPath, setShowGhostPath] = useState(false);
+  const [showAngles, setShowAngles] = useState(false);
+  const [showFish, setShowFish] = useState(false);
+  const [canProceed, setCanProceed] = useState(false);
+  const [particles, setParticles] = useState<Array<{ id: number; x: number; y: number; vx: number; vy: number }>>([]);
+  const [fishHit, setFishHit] = useState(false);
+  const [boundaryGlow, setBoundaryGlow] = useState(false);
+  const [dragTrail, setDragTrail] = useState<Point[]>([]);
+  const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(null);
+  const [n1, setN1] = useState(N_AIR);
+  const [n2, setN2] = useState(N_WATER);
+  
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const beamAnimationRef = useRef<number | null>(null);
+
+  // Animate beam progress
+  const animateBeamProgress = useCallback((duration: number = 1500) => {
+    if (beamAnimationRef.current !== null) {
+      cancelAnimationFrame(beamAnimationRef.current);
+    }
+    
+    setBeamProgress(0);
+    const startTime = Date.now();
+    
+    const animate = () => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      setBeamProgress(progress);
+      
+      if (progress < 1) {
+        beamAnimationRef.current = requestAnimationFrame(animate);
+      } else {
+        beamAnimationRef.current = null;
+      }
+    };
+    
+    beamAnimationRef.current = requestAnimationFrame(animate);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (beamAnimationRef.current !== null) {
+        cancelAnimationFrame(beamAnimationRef.current);
+      }
+    };
+  }, []);
+
+  // Generate particles
+  useEffect(() => {
+    const newParticles = Array.from({ length: 25 }, (_, i) => ({
+      id: i,
+      x: Math.random() * 100,
+      y: Math.random() * 100,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: (Math.random() - 0.5) * 0.4,
+    }));
+    setParticles(newParticles);
+  }, []);
+
+  // Wire showAngles to step 5 only (Snell's Law)
+  useEffect(() => {
+    setShowAngles(currentStep === 5);
+  }, [currentStep]);
+
+  // Step initialization effects
+  useEffect(() => {
+    if (currentStep === 1) {
+      setBoundaryPlaced(false);
+      setTimeout(() => {
+        animateBeamProgress(1500);
+        setTimeout(() => setCanProceed(true), 2000);
+      }, 500);
+    }
+  }, [currentStep, animateBeamProgress]);
+
+  useEffect(() => {
+    if (currentStep === 2) {
+      // Step 2: Show different lens types (visualization only, no interaction)
+      setBoundaryPlaced(false);
+      setTimeout(() => {
+        setCanProceed(true);
+      }, 3000);
+    }
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (currentStep === 3) {
+      setBoundaryPlaced(false);
+      setBoundaryPosition({ x: 150, y: 150 });
+      // Step 3 is informational - enable proceed immediately
+      setCanProceed(true);
+    }
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (currentStep === 4) {
+      setBoundaryPosition({ x: 150, y: 150 });
+      setBoundaryPlaced(false);
+      setBeamProgress(0);
+      setCanProceed(false);
+      setDragTrail([]);
+      setSelectedBoundaryId(null);
+    }
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (currentStep === 5) {
+      // Step 5: Snell's Law & n - Show angles and allow n adjustment
+      setBoundaryAngle(0);
+      setBoundaryPlaced(true);
+      setBoundaryPosition(BOUNDARY_DROP_ZONE);
+      setSelectedBoundaryId('tutorial-boundary');
+      setN2(N_GLASS);
+      setTimeout(() => {
+        animateBeamProgress(1500);
+        setTimeout(() => setCanProceed(true), 2000);
+      }, 500);
+    }
+  }, [currentStep, animateBeamProgress]);
+
+  useEffect(() => {
+    if (currentStep === 6) {
+      // Step 6: Total Internal Reflection - High angle to trigger TIR
+      setBoundaryPlaced(true);
+      setBoundaryPosition(BOUNDARY_DROP_ZONE);
+      setBoundaryAngle(45); // High angle to trigger TIR
+      setN2(N_GLASS);
+      setShowGhostPath(true);
+      setTimeout(() => {
+        animateBeamProgress(1500);
+        setTimeout(() => {
+          if (!isSoundMuted()) {
+            playSparkle();
+            playChime(800, 200);
+          }
+          setTimeout(() => setCanProceed(true), 2500);
+        }, 500);
+      }, 500);
+    }
+  }, [currentStep, animateBeamProgress]);
+
+  useEffect(() => {
+    if (currentStep === 7) {
+      // Step 7: Crystal Fish Challenge - Interactive challenge
+      setShowFish(true);
+      setBoundaryPlaced(true);
+      setBoundaryPosition(BOUNDARY_DROP_ZONE);
+      setBoundaryAngle(-15);
+      setN2(N_WATER);
+      setSelectedBoundaryId('tutorial-boundary');
+      setShowGhostPath(false);
+      setTimeout(() => {
+        animateBeamProgress(1500);
+      }, 500);
+      setFishHit(false);
+      setCanProceed(false);
+    }
+  }, [currentStep, animateBeamProgress]);
+
+  // Fish hit detection for Step 7 (Crystal Fish Challenge)
+  useEffect(() => {
+    if (currentStep === 7 && showFish && boundaryPlaced) {
+      // Calculate beam end point
+      const beamData = (() => {
+        if (!boundaryPlaced) return null;
+        
+        const boundaryCenter = BOUNDARY_DROP_ZONE;
+        const angleRad = (boundaryAngle * Math.PI) / 180;
+        const cos = Math.cos(angleRad);
+        const sin = Math.sin(angleRad);
+        const halfLength = BOUNDARY_LENGTH / 2;
+        
+        const boundaryStart = new Vec2(
+          boundaryCenter.x - halfLength * cos,
+          boundaryCenter.y - halfLength * sin
+        );
+        const boundaryEnd = new Vec2(
+          boundaryCenter.x + halfLength * cos,
+          boundaryCenter.y + halfLength * sin
+        );
+        
+        const incidentStart = new Vec2(LIGHT_SOURCE.x, LIGHT_SOURCE.y);
+        const incidentDir = new Vec2(1, 0);
+        const boundaryVec = boundaryEnd.sub(boundaryStart);
+        const toStart = incidentStart.sub(boundaryStart);
+        const cross1 = boundaryVec.x * toStart.y - boundaryVec.y * toStart.x;
+        const cross2 = boundaryVec.x * incidentDir.y - boundaryVec.y * incidentDir.x;
+        
+        if (Math.abs(cross2) < 1e-10) return null;
+        
+        const t = cross1 / cross2;
+        const intersection = incidentStart.add(incidentDir.mul(t));
+        const toIntersection = intersection.sub(boundaryStart);
+        const dot = boundaryVec.dot(toIntersection);
+        const boundaryLenSq = boundaryVec.lenSq();
+        
+        if (dot < 0 || dot > boundaryLenSq) return null;
+        
+        const normal = new Vec2(-sin, cos).norm();
+        const refractionResult = refract(incidentDir, normal, n1, n2);
+        
+        if (refractionResult.tir) {
+          const reflectedEnd = intersection.add(refractionResult.dir.mul(300));
+          return { x: reflectedEnd.x, y: reflectedEnd.y };
+        }
+        
+        const refractedEnd = intersection.add(refractionResult.dir.mul(300));
+        return { x: refractedEnd.x, y: refractedEnd.y };
+      })();
+      
+      if (beamData) {
+        const distance = Math.sqrt((beamData.x - CRYSTAL_FISH_POSITION.x) ** 2 + (beamData.y - CRYSTAL_FISH_POSITION.y) ** 2);
+        const isHit = distance < 150;
+        
+        if (isHit) {
+          if (!fishHit) {
+            setFishHit(true);
+            if (!isSoundMuted()) {
+              playSparkle();
+              playChime(1000, 300);
+            }
+          }
+          setCanProceed(true);
+        } else {
+          if (fishHit) {
+            setFishHit(false);
+            setCanProceed(false);
+          }
+        }
+      }
+    }
+  }, [currentStep, showFish, boundaryPlaced, boundaryAngle, fishHit, beamProgress, n1, n2]);
+
+
+  const handleBoundaryDrag = useCallback((e: React.MouseEvent | MouseEvent) => {
+    if (currentStep !== 4 || boundaryPlaced || !isDragging) return;
+    
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    setBoundaryPosition({ x, y });
+    
+    setDragTrail(prev => [...prev.slice(-5), { x, y }]);
+
+    const dx = x - BOUNDARY_DROP_ZONE.x;
+    const dy = y - BOUNDARY_DROP_ZONE.y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    
+    if (distance < 60) {
+      setBoundaryPosition(BOUNDARY_DROP_ZONE);
+      setBoundaryPlaced(true);
+      setIsDragging(false);
+      setDragTrail([]);
+      if (!isSoundMuted()) {
+        playClick();
+        playPop();
+        playMirrorClick();
+      }
+      setTimeout(() => {
+        animateBeamProgress(1500);
+        setTimeout(() => {
+          setBoundaryGlow(true);
+          setTimeout(() => {
+            setBoundaryGlow(false);
+            if (currentStep === 4) {
+              setTimeout(() => setCanProceed(true), 1000);
+            } else {
+              setTimeout(() => setCanProceed(true), 500);
+            }
+          }, 800);
+        }, 300);
+      }, 200);
+    }
+  }, [currentStep, boundaryPlaced, isDragging, animateBeamProgress]);
+
+  useEffect(() => {
+    if (isDragging && currentStep === 4) {
+      const handleMove = (e: MouseEvent) => handleBoundaryDrag(e);
+      const handleUp = () => setIsDragging(false);
+      document.addEventListener('mousemove', handleMove);
+      document.addEventListener('mouseup', handleUp);
+      return () => {
+        document.removeEventListener('mousemove', handleMove);
+        document.removeEventListener('mouseup', handleUp);
+      };
+    }
+  }, [isDragging, currentStep, handleBoundaryDrag]);
+
+  const getStepText = (): { title: string; luminaMessage: string; formula?: string; note?: string; clearAllMessage?: string } => {
+    switch (currentStep) {
+      case 1:
+        return {
+          title: "Welcome to Refraction Island!",
+          luminaMessage: "Watch what happens when light moves from air into glass! 🌟\n\nLight travels straight in air…\n\n…but the moment it enters a new material, it bends. This bending is called **refraction**.",
+        };
+      case 2:
+        return {
+          title: "Different Tools, Different Bending",
+          luminaMessage: "You have three types of optical tools:\n\n• Glass Lens - Bends light through transparent material\n• Prism - Splits white light into colors (rainbow!)\n• Water - Acts as a boundary between air and water\n\nEach one bends light differently!",
+        };
+      case 3:
+        return {
+          title: "Meet Your Game Interface",
+          luminaMessage: "Left: Tools panel with boundaries and materials.\n\nCenter: Game grid where you place boundaries and see the beam.\n\nRight: Info panel (timer, mission, hints).\n\nYou'll predict, launch, and see what happens!",
+        };
+      case 4:
+        return {
+          title: "Place & Rotate the Boundary",
+          luminaMessage: "Drag a boundary from Tools → drop on grid.\n\nSelect it + rotate with the Angle Control slider.\n\nWhen you move or rotate it, the beam path changes live!",
+        };
+      case 5:
+        return {
+          title: "Snell's Law & Refractive Index",
+          luminaMessage: "The angle in air is θᵢ and the angle in glass is θᵣ.\n\nLight always obeys Snell's Law: n₁ sin(θᵢ) = n₂ sin(θᵣ)\n\nUse the slider to change n₂. Bigger n₂ → beam bends more!",
+          formula: "n₁ sin(θᵢ) = n₂ sin(θᵣ)",
+          note: "In this game, air has n₁ ≈ 1.0 and the material has n₂ ≈ 1.5.",
+        };
+      case 6:
+        return {
+          title: "Total Internal Reflection",
+          luminaMessage: "At large angles in a denser material, light can't escape!\n\nIt reflects back inside = Total Internal Reflection.\n\nThe beam stays inside and bounces instead of refracting out.",
+        };
+      case 7:
+        return {
+          title: "Crystal Fish Challenge",
+          luminaMessage: "Your goal: Use drag + rotate + n-slider to hit the Crystal Fish!\n\nUse boundary placement, rotation, and n₂ to guide the beam.\n\nPredict → Launch → Adjust until you hit it!\n\nReady to start the real levels!",
+        };
+      default:
+        return { title: "", luminaMessage: "" };
+    }
+  };
+
+  const nextStep = () => {
+    if (currentStep < 7) {
+      setCurrentStep((prev) => (prev + 1) as Step);
+      setCanProceed(false);
+      if (!isSoundMuted()) playClick();
+    }
+  };
+
+  const prevStep = () => {
+    if (currentStep > 1) {
+      setCurrentStep((prev) => (prev - 1) as Step);
+      setCanProceed(false);
+      if (!isSoundMuted()) playClick();
+    }
+  };
+
+  return (
+    <DndProvider backend={HTML5Backend}>
+      <div className="fixed inset-0 z-[200] bg-gradient-to-br from-[#0B0C20] via-indigo-950 to-purple-950" style={{ minHeight: '100vh' }}>
+        {/* Floating particles */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-60">
+          {particles.map((p) => (
+            <motion.div
+              key={p.id}
+              className="absolute w-1 h-1 bg-cyan-400 rounded-full opacity-30"
+              style={{
+                left: `${p.x}%`,
+                top: `${p.y}%`,
+                boxShadow: '0 0 4px #00FFFF',
+              }}
+              animate={{
+                scale: [1, 1.5, 1],
+                opacity: [0.2, 0.5, 0.2],
+              }}
+              transition={{
+                duration: 2 + Math.random() * 2,
+                repeat: Infinity,
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Main content container */}
+        {currentStep <= 2 ? (
+          /* Welcome steps - centered like story screen */
+          <div className="relative z-10 h-full flex items-center justify-center px-4 text-center" style={{ pointerEvents: 'auto' }}>
+            <div className="w-full max-w-4xl space-y-8">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentStep}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.5 }}
+                  className="space-y-6"
+                >
+                  {/* Large Animated Lumina Character */}
+                  <div className="flex justify-center mb-6">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -180 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ 
+                        type: 'spring', 
+                        stiffness: 200, 
+                        damping: 15,
+                        delay: 0.2 
+                      }}
+                    >
+                      <Lumina size="large" animated={true} />
+                    </motion.div>
+                  </div>
+
+                  {/* Glowing Title with Animation */}
+                  <motion.h3 
+                    className="text-5xl md:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-blue-300 to-purple-300 mb-4"
+                    initial={{ opacity: 0, y: -30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.4, duration: 0.6 }}
+                    style={{
+                      textShadow: '0 0 40px rgba(34, 211, 238, 0.8), 0 0 80px rgba(34, 211, 238, 0.4)',
+                      filter: 'drop-shadow(0 0 20px rgba(34, 211, 238, 0.6))',
+                    }}
+                  >
+                    {getStepText().title}
+                  </motion.h3>
+
+                  {/* Animated Subtitle */}
+                  <motion.p 
+                    className="text-xl md:text-2xl text-slate-100/90 leading-relaxed max-w-3xl mx-auto"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.6, duration: 0.6 }}
+                    dangerouslySetInnerHTML={{
+                      __html: getStepText().luminaMessage.replace(/\*\*(.*?)\*\*/g, '<span class="font-bold text-cyan-300" style="text-shadow: 0 0 15px rgba(34, 211, 238, 0.9);">$1</span>')
+                    }}
+                  />
+
+                  {/* Preview Animation - Light Beam & Boundary (Step 1) */}
+                  {currentStep === 1 && (
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: 0.8, duration: 0.5 }}
+                      className="relative mx-auto mt-8"
+                      style={{ width: '600px', height: '300px' }}
+                    >
+                      <svg width="600" height="300" className="absolute inset-0">
+                        <defs>
+                          {/* Gradient for background regions */}
+                          <linearGradient id="airGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stopColor="rgba(34, 211, 238, 0.08)" />
+                            <stop offset="100%" stopColor="rgba(34, 211, 238, 0.02)" />
+                          </linearGradient>
+                          <linearGradient id="glassGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stopColor="rgba(70, 214, 255, 0.15)" />
+                            <stop offset="100%" stopColor="rgba(70, 214, 255, 0.05)" />
+                          </linearGradient>
+                          {/* Ripple gradient for boundary effect */}
+                          <linearGradient id="rippleGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stopColor="rgba(70, 214, 255, 0)" />
+                            <stop offset="50%" stopColor="rgba(70, 214, 255, 0.8)" />
+                            <stop offset="100%" stopColor="rgba(70, 214, 255, 0)" />
+                          </linearGradient>
+                          {/* Smaller arrowhead markers for cleaner look */}
+                          <marker
+                            id="arrowhead-yellow"
+                            markerWidth="8"
+                            markerHeight="8"
+                            refX="7"
+                            refY="3"
+                            orient="auto"
+                          >
+                            <polygon points="0 0, 8 3, 0 6" fill="#fbbf24" />
+                          </marker>
+                          <marker
+                            id="arrowhead-cyan"
+                            markerWidth="8"
+                            markerHeight="8"
+                            refX="7"
+                            refY="3"
+                            orient="auto"
+                          >
+                            <polygon points="0 0, 8 3, 0 6" fill="#46D6FF" />
+                          </marker>
+                        </defs>
+                        
+                        {/* Background regions with gradient - Air (top) and Glass (bottom) */}
+                        <rect x="0" y="0" width="600" height="150" fill="url(#airGradient)" />
+                        <rect x="0" y="150" width="600" height="150" fill="url(#glassGradient)" />
+                        
+                        {/* Subtle ambient dots */}
+                        {[...Array(8)].map((_, i) => (
+                          <circle
+                            key={`dot-${i}`}
+                            cx={50 + (i % 4) * 150}
+                            cy={30 + Math.floor(i / 4) * 120}
+                            r="2"
+                            fill="rgba(34, 211, 238, 0.3)"
+                            opacity={0.4}
+                          />
+                        ))}
+                        {[...Array(8)].map((_, i) => (
+                          <circle
+                            key={`dot-glass-${i}`}
+                            cx={50 + (i % 4) * 150}
+                            cy={180 + Math.floor(i / 4) * 120}
+                            r="2"
+                            fill="rgba(70, 214, 255, 0.3)"
+                            opacity={0.4}
+                          />
+                        ))}
+                        
+                        {/* Medium labels - larger and clearer for Grade 8 students */}
+                        <text
+                          x="15"
+                          y="40"
+                          fill="#fbbf24"
+                          fontSize="20"
+                          fontWeight="bold"
+                          style={{
+                            filter: 'drop-shadow(0 0 10px #fbbf24)',
+                          }}
+                        >
+                          Air (n = 1.00)
+                        </text>
+                        <text
+                          x="30"
+                          y="240"
+                          fill="#46D6FF"
+                          fontSize="20"
+                          fontWeight="bold"
+                          style={{
+                            filter: 'drop-shadow(0 0 10px #46D6FF)',
+                          }}
+                        >
+                          Glass (n = 1.50)
+                        </text>
+                        {/* Visual indicator arrows showing direction of change */}
+                        <motion.path
+                          d="M 180 30 L 200 30 L 195 25 M 200 30 L 195 35"
+                          stroke="#fbbf24"
+                          strokeWidth="3"
+                          fill="none"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 0.6 }}
+                          transition={{ delay: 2.6, duration: 0.5 }}
+                          style={{
+                            filter: 'drop-shadow(0 0 5px #fbbf24)',
+                          }}
+                        />
+                        <motion.path
+                          d="M 200 250 L 220 250 L 215 245 M 220 250 L 215 255"
+                          stroke="#46D6FF"
+                          strokeWidth="3"
+                          fill="none"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 0.6 }}
+                          transition={{ delay: 2.7, duration: 0.5 }}
+                          style={{
+                            filter: 'drop-shadow(0 0 5px #46D6FF)',
+                          }}
+                        />
+                        
+                        {/* Ripple/distortion effect at boundary - animated shimmer */}
+                        <motion.rect
+                          x="0"
+                          y="148"
+                          width="600"
+                          height="4"
+                          fill="url(#rippleGradient)"
+                          opacity="0.6"
+                          initial={{ opacity: 0 }}
+                          animate={{
+                            opacity: [0, 0.6, 0.4, 0.6],
+                            x: [0, 5, -5, 0],
+                          }}
+                          transition={{
+                            duration: 2,
+                            delay: 2,
+                            repeat: Infinity,
+                            repeatDelay: 0.5,
+                          }}
+                          style={{
+                            filter: 'blur(1px)',
+                          }}
+                        />
+                        
+                        {/* Horizontal boundary line with enhanced glow to show material separation */}
+                        <motion.line
+                          x1="0"
+                          y1="150"
+                          x2="600"
+                          y2="150"
+                          stroke="#46D6FF"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          initial={{ opacity: 0, scaleX: 0 }}
+                          animate={{ opacity: 1, scaleX: 1 }}
+                          transition={{ delay: 2, duration: 0.5 }}
+                          style={{
+                            filter: 'drop-shadow(0 0 20px #46D6FF), drop-shadow(0 0 40px rgba(70, 214, 255, 0.6))',
+                          }}
+                        />
+                        {/* White glow layer for boundary - emphasizes material change */}
+                        <motion.line
+                          x1="0"
+                          y1="150"
+                          x2="600"
+                          y2="150"
+                          stroke="#ffffff"
+                          strokeWidth="3"
+                          strokeOpacity="0.4"
+                          strokeLinecap="round"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 0.4 }}
+                          transition={{ delay: 2.05, duration: 0.3 }}
+                          style={{
+                            filter: 'drop-shadow(0 0 8px rgba(255, 255, 255, 0.6))',
+                          }}
+                        />
+                        {/* Additional boundary highlight for clarity */}
+                        <motion.line
+                          x1="0"
+                          y1="150"
+                          x2="600"
+                          y2="150"
+                          stroke="#46D6FF"
+                          strokeWidth="2"
+                          strokeOpacity="0.3"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 0.3 }}
+                          transition={{ delay: 2.1, duration: 0.3 }}
+                        />
+                        
+                        {/* Incident ray (yellow) - coming from left at clear angle (30-35° from normal) */}
+                        <motion.line
+                          x1="50"
+                          y1="80"
+                          x2="280"
+                          y2="150"
+                          stroke="#fbbf24"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          markerEnd="url(#arrowhead-yellow)"
+                          initial={{ pathLength: 0 }}
+                          animate={{ pathLength: 1 }}
+                          transition={{ duration: 1.5, delay: 1, repeat: Infinity, repeatDelay: 1 }}
+                          style={{
+                            filter: 'drop-shadow(0 0 8px #fbbf24)',
+                          }}
+                        />
+                        
+                        {/* Normal line (dashed, vertical at intersection point) */}
+                        <motion.line
+                          x1="280"
+                          y1="80"
+                          x2="280"
+                          y2="220"
+                          stroke="#ffffff"
+                          strokeWidth="2"
+                          strokeDasharray="6 4"
+                          opacity={0.7}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 0.7 }}
+                          transition={{ delay: 2.2, duration: 0.3 }}
+                          style={{
+                            filter: 'drop-shadow(0 0 4px rgba(255, 255, 255, 0.4))',
+                          }}
+                        />
+                        
+                        {/* Glowing refraction point at interface - enhanced to show "this is where bending happens" */}
+                        <motion.circle
+                          cx="280"
+                          cy="150"
+                          r="14"
+                          fill="#46D6FF"
+                          initial={{ opacity: 0, scale: 0 }}
+                          animate={{
+                            opacity: [0, 1, 0.9, 1],
+                            scale: [0, 1.7, 1.4, 1.7],
+                          }}
+                          transition={{
+                            duration: 1.5,
+                            delay: 2.3,
+                            repeat: Infinity,
+                            repeatDelay: 0.5,
+                          }}
+                          style={{
+                            filter: 'drop-shadow(0 0 30px #46D6FF), drop-shadow(0 0 60px rgba(70, 214, 255, 0.8))',
+                          }}
+                        />
+                        {/* Additional outer glow ring */}
+                        <motion.circle
+                          cx="280"
+                          cy="150"
+                          r="20"
+                          fill="none"
+                          stroke="#46D6FF"
+                          strokeWidth="2"
+                          strokeOpacity="0.4"
+                          initial={{ opacity: 0, scale: 0 }}
+                          animate={{
+                            opacity: [0, 0.4, 0.3, 0.4],
+                            scale: [0, 1.5, 1.2, 1.5],
+                          }}
+                          transition={{
+                            duration: 1.5,
+                            delay: 2.4,
+                            repeat: Infinity,
+                            repeatDelay: 0.5,
+                          }}
+                        />
+                        
+                        {/* Subtle curved transition path at interface */}
+                        <motion.path
+                          d="M 280 150 Q 340 180 420 210"
+                          fill="none"
+                          stroke="#46D6FF"
+                          strokeWidth="2"
+                          strokeOpacity="0.3"
+                          initial={{ pathLength: 0, opacity: 0 }}
+                          animate={{ pathLength: 1, opacity: 0.3 }}
+                          transition={{ duration: 0.8, delay: 2.4, repeat: Infinity, repeatDelay: 1.2 }}
+                        />
+                        
+                        {/* Refracted ray (cyan) - clear bending toward normal (~20° from normal) */}
+                        <motion.line
+                          x1="280"
+                          y1="150"
+                          x2="420"
+                          y2="210"
+                          stroke="#46D6FF"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          markerEnd="url(#arrowhead-cyan)"
+                          initial={{ pathLength: 0, opacity: 0 }}
+                          animate={{ 
+                            pathLength: 1, 
+                            opacity: 1
+                          }}
+                          transition={{ 
+                            duration: 1, 
+                            delay: 2.5, 
+                            repeat: Infinity, 
+                            repeatDelay: 1
+                          }}
+                          style={{
+                            filter: 'drop-shadow(0 0 8px #46D6FF)',
+                          }}
+                        />
+                        
+                        {/* Subtle speed change particles - fewer and smaller */}
+                        {[...Array(3)].map((_, i) => (
+                          <motion.circle
+                            key={`particle-${i}`}
+                            cx={280 + (i * 40)}
+                            cy={150 + (i * 20)}
+                            r="2"
+                            fill="#46D6FF"
+                            initial={{ opacity: 0, scale: 0 }}
+                            animate={{
+                              opacity: [0, 0.6, 0.4, 0],
+                              scale: [0, 1, 0.6, 0],
+                              cx: [280, 280 + (i * 40), 280 + (i * 40) + 15],
+                              cy: [150, 150 + (i * 20), 150 + (i * 20) + 20],
+                            }}
+                            transition={{
+                              duration: 2,
+                              delay: 2.5 + (i * 0.3),
+                              repeat: Infinity,
+                              repeatDelay: 1.5,
+                              ease: "easeOut"
+                            }}
+                            style={{
+                              filter: 'drop-shadow(0 0 4px #46D6FF)',
+                            }}
+                          />
+                        ))}
+                        
+                        {/* Angle arcs for visual clarity - incident angle (yellow) - ~30-35° from normal */}
+                        <motion.path
+                          d="M 280 150 L 260 110 A 30 30 0 0 1 270 130"
+                          fill="none"
+                          stroke="#fbbf24"
+                          strokeWidth="2"
+                          strokeOpacity="0.5"
+                          strokeLinecap="round"
+                          initial={{ pathLength: 0, opacity: 0 }}
+                          animate={{ pathLength: 1, opacity: 0.5 }}
+                          transition={{ delay: 2.6, duration: 0.5 }}
+                        />
+                        
+                        {/* Angle arcs - refracted angle (cyan) - ~20° from normal */}
+                        <motion.path
+                          d="M 280 150 L 300 180 A 30 30 0 0 0 295 175"
+                          fill="none"
+                          stroke="#46D6FF"
+                          strokeWidth="2"
+                          strokeOpacity="0.5"
+                          strokeLinecap="round"
+                          initial={{ pathLength: 0, opacity: 0 }}
+                          animate={{ pathLength: 1, opacity: 0.5 }}
+                          transition={{ delay: 2.7, duration: 0.5 }}
+                        />
+                        
+                        {/* Light source - moved further left */}
+                        <motion.circle
+                          cx="20"
+                          cy="60"
+                          r="16"
+                          fill="#fbbf24"
+                          animate={{
+                            scale: [1, 1.2, 1],
+                            opacity: [0.8, 1, 0.8],
+                          }}
+                          transition={{
+                            duration: 1.5,
+                            repeat: Infinity,
+                          }}
+                          style={{
+                            filter: 'drop-shadow(0 0 15px #fbbf24), drop-shadow(0 0 30px rgba(251, 191, 36, 0.5))',
+                          }}
+                        />
+                      </svg>
+                    </motion.div>
+                  )}
+
+                  {/* Step 2 - Dedicated Boundary Visualization */}
+                  {currentStep === 2 && (
+                    <Step2Visualization />
+                  )}
+
+                </motion.div>
+              </AnimatePresence>
+              
+              {/* Navigation buttons */}
+              <motion.div 
+                className="mt-12 flex justify-center items-center gap-4"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 1 }}
+              >
+                {onSkip && (
+                  <Button
+                    onClick={onSkip}
+                    variant="outline"
+                    className="bg-slate-800/50 border-slate-500/50 text-slate-300 hover:bg-slate-700/50 px-6 py-3"
+                  >
+                    <X className="mr-2 h-4 w-4" />
+                    Skip
+                  </Button>
+                )}
+                {currentStep > 1 && (
+                  <Button
+                    onClick={prevStep}
+                    variant="outline"
+                    className="bg-slate-800/50 border-cyan-500/50 text-cyan-300 hover:bg-cyan-900/30 px-6 py-3"
+                  >
+                    Previous
+                  </Button>
+                )}
+                <Button
+                  onClick={nextStep}
+                  disabled={!canProceed}
+                  variant="outline"
+                  className="bg-slate-800/50 border-cyan-500/50 text-cyan-300 hover:bg-cyan-900/30 px-6 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Next
+                </Button>
+              </motion.div>
+              
+              {/* Progress dots */}
+              <motion.div 
+                className="flex justify-center gap-2 mt-8 flex-wrap"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 1.2 }}
+              >
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((step) => (
+                  <motion.div
+                    key={step}
+                    className={`h-2 rounded-full transition-all ${
+                      step === currentStep
+                        ? 'bg-cyan-400 w-8 shadow-[0_0_10px_#00FFFF]'
+                        : step < currentStep
+                        ? 'bg-cyan-400/50 w-2'
+                        : 'bg-slate-600/50 w-2'
+                    }`}
+                    animate={step === currentStep ? {
+                      scale: [1, 1.2, 1],
+                    } : {}}
+                    transition={{
+                      duration: 1.5,
+                      repeat: step === currentStep ? Infinity : 0,
+                    }}
+                  />
+                ))}
+              </motion.div>
+            </div>
+          </div>
+        ) : (
+          /* Other steps - game layout */
+          <div className="relative z-10 w-full max-w-7xl mx-auto p-8 h-full flex flex-col" style={{ pointerEvents: 'auto' }}>
+            {/* Title and Subtitle */}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={currentStep}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: 0.4 }}
+                className="w-full text-center mb-6"
+              >
+                <motion.h3 
+                  className={`font-bold mb-6 ${
+                    currentStep === 7 
+                      ? 'text-5xl md:text-6xl lg:text-7xl' 
+                      : currentStep === 3
+                      ? 'text-4xl md:text-5xl'
+                      : 'text-4xl md:text-5xl'
+                  }`}
+                  style={{
+                    background: currentStep === 3 
+                      ? 'linear-gradient(135deg, #67e8f9, #a78bfa, #f472b6, #67e8f9)'
+                      : currentStep === 7
+                      ? 'linear-gradient(135deg, #fbbf24, #f59e0b, #ef4444, #ec4899, #a78bfa, #6366f1, #3b82f6, #06b6d4, #10b981, #fbbf24)'
+                      : 'linear-gradient(135deg, #67e8f9, #22d3ee)',
+                    backgroundSize: (currentStep === 3 || currentStep === 7) ? '200% 200%' : '100% 100%',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    backgroundClip: 'text',
+                    filter: currentStep === 7 
+                      ? 'drop-shadow(0 0 30px rgba(251, 191, 36, 0.8)) drop-shadow(0 0 60px rgba(236, 72, 153, 0.6))'
+                      : 'drop-shadow(0 0 20px rgba(34, 211, 238, 0.6))',
+                  }}
+                  animate={(currentStep === 3 || currentStep === 7) ? {
+                    backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                    scale: currentStep === 7 ? [1, 1.05, 1] : undefined,
+                  } : {}}
+                  transition={{
+                    duration: currentStep === 7 ? 4 : 3,
+                    repeat: (currentStep === 3 || currentStep === 7) ? Infinity : 0,
+                    ease: 'linear',
+                  }}
+                >
+                  {getStepText().title}
+                </motion.h3>
+                {currentStep === 3 ? (
+                  <Step3Instructions />
+                ) : currentStep === 4 ? (
+                  <Step4Instructions />
+                ) : (
+                  <div className="mb-4 flex flex-col items-center gap-3">
+                    {currentStep === 1 ? (
+                      <Step1TextBoxes />
+                    ) : currentStep === 2 ? (
+                      <Step2TextBox />
+                    ) : currentStep === 7 ? (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        transition={{ delay: 0.3, type: 'spring', stiffness: 150 }}
+                        className="w-full max-w-4xl"
+                      >
+                        <LuminaBubble message={getStepText().luminaMessage} />
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          transition={{ delay: 0.8 }}
+                          className="mt-6 flex flex-wrap justify-center gap-4"
+                        >
+                          {['Drag', 'Select', 'Rotate', 'Adjust n₂', 'Launch', 'Hit'].map((action, i) => (
+                            <motion.div
+                              key={action}
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: 1 + i * 0.1 }}
+                              className="px-4 py-2 bg-gradient-to-br from-cyan-500/20 to-purple-500/20 border border-cyan-400/40 rounded-lg backdrop-blur-sm"
+                            >
+                              <span className="text-cyan-200 font-semibold">{action}</span>
+                            </motion.div>
+                          ))}
+                        </motion.div>
+                      </motion.div>
+                    ) : (
+                      <>
+                        <LuminaBubble message={getStepText().luminaMessage} />
+                        {currentStep === 6 && (() => {
+                          const stepText = getStepText();
+                          return stepText.clearAllMessage ? (
+                            <motion.div
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: 0.8 }}
+                            >
+                              <LuminaBubble message={stepText.clearAllMessage} />
+                            </motion.div>
+                          ) : null;
+                        })()}
+                      </>
+                    )}
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Formula Box (Step 6) */}
+            {getStepText().formula && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.8, y: -20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ delay: 0.3, type: 'spring', stiffness: 200 }}
+                className="mb-6 flex justify-center"
+              >
+                <motion.div
+                  className="relative bg-gradient-to-br from-slate-800/95 via-slate-900/95 to-slate-800/95 backdrop-blur-md border-2 rounded-2xl px-8 py-6 shadow-[0_0_40px_rgba(34,211,238,0.6),inset_0_0_30px_rgba(34,211,238,0.1)] overflow-hidden"
+                  style={{
+                    borderColor: currentStep === 6 ? '#22d3ee' : '#22d3ee80',
+                  }}
+                  animate={currentStep === 6 ? {
+                    boxShadow: [
+                      '0 0 40px rgba(34,211,238,0.6), inset 0 0 30px rgba(34,211,238,0.1)',
+                      '0 0 60px rgba(34,211,238,0.9), inset 0 0 50px rgba(34,211,238,0.2)',
+                      '0 0 40px rgba(34,211,238,0.6), inset 0 0 30px rgba(34,211,238,0.1)',
+                    ],
+                    scale: [1, 1.02, 1],
+                  } : {}}
+                  transition={{
+                    duration: 2,
+                    repeat: currentStep === 6 ? Infinity : 0,
+                    ease: 'easeInOut',
+                  }}
+                >
+                  <div className="relative z-10">
+                    <motion.p 
+                      className="text-cyan-300 text-4xl md:text-5xl font-bold text-center mb-3"
+                      animate={currentStep === 6 ? {
+                        textShadow: [
+                          '0 0 20px rgba(34,211,238,0.8)',
+                          '0 0 40px rgba(34,211,238,1), 0 0 60px rgba(168,85,247,0.6)',
+                          '0 0 20px rgba(34,211,238,0.8)',
+                        ],
+                        scale: [1, 1.05, 1],
+                      } : {}}
+                      transition={{
+                        duration: 2,
+                        repeat: currentStep === 6 ? Infinity : 0,
+                        ease: 'easeInOut',
+                      }}
+                      style={{
+                        filter: 'drop-shadow(0 0 10px rgba(34,211,238,0.6))',
+                      }}
+                    >
+                      {getStepText().formula}
+                    </motion.p>
+                    {getStepText().note && (
+                      <motion.p 
+                        className="text-cyan-200 text-base md:text-lg text-center font-semibold"
+                        animate={{
+                          opacity: [0.8, 1, 0.8],
+                        }}
+                        transition={{
+                          duration: 2,
+                          repeat: Infinity,
+                        }}
+                      >
+                        {getStepText().note}
+                      </motion.p>
+                    )}
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+
+            {/* Main Game Layout */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+              {/* Left Toolbar */}
+              {(currentStep >= 3) && (
+                <motion.div 
+                  className="lg:col-span-2 space-y-4 relative"
+                  initial={{ opacity: 0, x: -50 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: currentStep === 3 ? 0.3 : 0, duration: 0.5 }}
+                >
+                  {/* Step 3: Animated highlight overlay for Tools Panel */}
+                  {currentStep === 3 && (
+                    <>
+                      <motion.div
+                        className="absolute -inset-3 rounded-2xl pointer-events-none z-10"
+                        style={{
+                          background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.4), rgba(168, 85, 247, 0.3), rgba(34, 211, 238, 0.4))',
+                          backgroundSize: '200% 200%',
+                        }}
+                        animate={{
+                          backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                          boxShadow: [
+                            '0 0 30px rgba(34, 211, 238, 0.6), 0 0 60px rgba(168, 85, 247, 0.4)',
+                            '0 0 50px rgba(34, 211, 238, 0.9), 0 0 100px rgba(168, 85, 247, 0.6)',
+                            '0 0 30px rgba(34, 211, 238, 0.6), 0 0 60px rgba(168, 85, 247, 0.4)',
+                          ],
+                          scale: [1, 1.03, 1],
+                        }}
+                        transition={{
+                          duration: 3,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }}
+                      />
+                      {/* Floating particles around Tools Panel */}
+                      {[...Array(6)].map((_, i) => (
+                        <motion.div
+                          key={i}
+                          className="absolute rounded-full pointer-events-none z-10"
+                          style={{
+                            width: '8px',
+                            height: '8px',
+                            background: 'radial-gradient(circle, #67e8f9, transparent)',
+                            boxShadow: '0 0 15px #67e8f9',
+                          }}
+                          initial={{
+                            x: '50%',
+                            y: '50%',
+                            opacity: 0,
+                          }}
+                          animate={{
+                            x: [
+                              '50%',
+                              `${50 + (Math.cos(i * 60 * Math.PI / 180) * 80)}%`,
+                              '50%',
+                            ],
+                            y: [
+                              '50%',
+                              `${50 + (Math.sin(i * 60 * Math.PI / 180) * 80)}%`,
+                              '50%',
+                            ],
+                            opacity: [0, 1, 0],
+                            scale: [0, 1.5, 0],
+                          }}
+                          transition={{
+                            duration: 3,
+                            repeat: Infinity,
+                            delay: i * 0.3,
+                            ease: 'easeInOut',
+                          }}
+                        />
+                      ))}
+                    </>
+                  )}
+                  <Card 
+                    className="backdrop-blur-md border-2 rounded-2xl p-5 relative z-0 overflow-hidden" 
+                    style={{ 
+                      background: currentStep === 3
+                        ? 'linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.8))'
+                        : 'rgba(15, 23, 42, 0.5)',
+                      borderColor: currentStep === 3 ? '#67e8f9' : '#22d3ee40', 
+                      borderWidth: currentStep === 3 ? '3px' : '2px',
+                      boxShadow: currentStep === 3 
+                        ? '0 0 40px rgba(103, 232, 249, 0.7), 0 0 80px rgba(168, 85, 247, 0.4), inset 0 0 40px rgba(34, 211, 238, 0.1)' 
+                        : '0 0 20px rgba(34,211,238,0.25)',
+                      transition: 'all 0.3s ease',
+                    }}
+                  >
+                    {/* Gradient overlay for Step 3 */}
+                    {currentStep === 3 && (
+                      <motion.div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                          background: 'linear-gradient(135deg, rgba(103, 232, 249, 0.1), rgba(168, 85, 247, 0.1))',
+                          backgroundSize: '200% 200%',
+                        }}
+                        animate={{
+                          backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                        }}
+                        transition={{
+                          duration: 4,
+                          repeat: Infinity,
+                          ease: 'linear',
+                        }}
+                      />
+                    )}
+                    <motion.h3 
+                      className="text-white mb-4 flex items-center gap-3 relative z-10"
+                      style={{
+                        textShadow: currentStep === 3 ? '0 0 20px rgba(103, 232, 249, 0.8)' : 'none',
+                      }}
+                      animate={currentStep === 3 ? {
+                        scale: [1, 1.05, 1],
+                      } : {}}
+                      transition={{
+                        duration: 2,
+                        repeat: currentStep === 3 ? Infinity : 0,
+                      }}
+                    >
+                      <motion.div
+                        className="relative"
+                        animate={currentStep === 3 ? {
+                          rotate: [0, 360],
+                          scale: [1, 1.2, 1],
+                        } : {}}
+                        transition={{
+                          duration: 3,
+                          repeat: currentStep === 3 ? Infinity : 0,
+                        }}
+                        style={{
+                          filter: 'drop-shadow(0 0 10px rgba(103, 232, 249, 0.8))',
+                        }}
+                      >
+                        <Sparkles className="w-6 h-6 text-cyan-400" />
+                      </motion.div>
+                      <span 
+                        className="text-xl font-bold"
+                        style={{
+                          background: currentStep === 3
+                            ? 'linear-gradient(135deg, #67e8f9, #a78bfa)'
+                            : 'linear-gradient(135deg, #60a5fa, #46d6ff)',
+                          WebkitBackgroundClip: 'text',
+                          WebkitTextFillColor: 'transparent',
+                        }}
+                      >
+                        Tools
+                      </span>
+                    </motion.h3>
+                    <div className="space-y-3">
+                      {/* Boundary tool - visual representation */}
+                      <div className="p-3 bg-slate-800/50 rounded-lg border-2 border-cyan-500/30 hover:border-cyan-400/60 transition-all">
+                        <div className="w-full h-12 bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent rounded flex items-center justify-center">
+                          <div className="w-24 h-1 bg-cyan-400 rounded-full" />
+                        </div>
+                        <p className="text-xs text-cyan-300 text-center mt-2 font-medium">Boundary</p>
+                      </div>
+                      {/* Prism tool */}
+                      <DraggableElement
+                        id="prism-tool"
+                        type="prism"
+                        position={{ x: 0, y: 0 }}
+                        angle={0}
+                        element={null}
+                        isPlaced={false}
+                        isSelected={false}
+                        isHit={false}
+                        isMissed={false}
+                        targetHit={false}
+                      />
+                      {/* Lens tool */}
+                      <DraggableElement
+                        id="lens-tool"
+                        type="lens"
+                        position={{ x: 0, y: 0 }}
+                        angle={0}
+                        element={null}
+                        isPlaced={false}
+                        isSelected={false}
+                        isHit={false}
+                        isMissed={false}
+                        targetHit={false}
+                      />
+                    </div>
+                  </Card>
+
+                  {/* Angle Control */}
+                  {(currentStep >= 5 && boundaryPlaced && selectedBoundaryId) && (
+                    <Card className="bg-slate-900/90 backdrop-blur-sm border-2 p-4" style={{ borderColor: '#46d6ff40' }}>
+                      <motion.h4 className="text-cyan-300 font-bold mb-3 flex items-center gap-2">
+                        <RotateCw className="w-5 h-5" />
+                        Angle Control
+                      </motion.h4>
+                      <AngleMeter
+                        angle={boundaryAngle}
+                        onChange={(newAngle) => {
+                          setBoundaryAngle(newAngle);
+                          if (currentStep === 5 || currentStep === 7) {
+                            setBeamProgress(1);
+                            if (currentStep === 7) {
+                              setTimeout(() => {
+                                animateBeamProgress(1500);
+                              }, 100);
+                            }
+                          }
+                          if (!isSoundMuted() && Math.random() > 0.7) {
+                            playMirrorClick();
+                          }
+                        }}
+                        color="#46d6ff"
+                        selectedElement={selectedBoundaryId}
+                      />
+                    </Card>
+                  )}
+
+                  {/* Refractive Index Slider (Step 5+) */}
+                  {(currentStep >= 5 && boundaryPlaced) && (
+                    <Card className="bg-slate-900/90 backdrop-blur-sm border-2 p-4" style={{ borderColor: '#46d6ff40' }}>
+                      <motion.h4 className="text-cyan-300 font-bold mb-3 flex items-center gap-2">
+                        <TrendingUp className="w-5 h-5" />
+                        Refractive Index (n₂)
+                      </motion.h4>
+                      <div className="space-y-2">
+                        <Slider
+                          value={[n2]}
+                          onValueChange={(value) => {
+                            setN2(value[0]);
+                            if (currentStep === 5 || currentStep === 7) {
+                              setBeamProgress(1);
+                              if (currentStep === 7) {
+                                setTimeout(() => {
+                                  animateBeamProgress(1500);
+                                }, 100);
+                              }
+                            }
+                            if (!isSoundMuted() && Math.random() > 0.7) {
+                              playClick();
+                            }
+                          }}
+                          min={1.0}
+                          max={2.0}
+                          step={0.01}
+                          className="w-full"
+                        />
+                        <div className="flex justify-between text-xs text-cyan-200">
+                          <span>1.0 (Air)</span>
+                          <span className="font-bold">{n2.toFixed(2)}</span>
+                          <span>2.0 (Dense)</span>
+                        </div>
+                      </div>
+                    </Card>
+                  )}
+                </motion.div>
+              )}
+
+              {/* Center Canvas */}
+              <div 
+                ref={canvasRef}
+                className={`${currentStep >= 3 ? 'lg:col-span-8' : 'lg:col-span-12'} relative rounded-3xl border backdrop-blur-xl overflow-hidden`}
+                style={{ 
+                  width: '100%',
+                  minWidth: '0',
+                  height: CANVAS_HEIGHT,
+                  borderColor: currentStep === 3 ? 'rgba(103, 232, 249, 0.9)' : currentStep === 4 ? 'rgba(34, 211, 238, 0.6)' : currentStep === 5 ? 'rgba(34, 211, 238, 0.7)' : currentStep === 6 ? 'rgba(34, 211, 238, 0.8)' : '#46d6ff40',
+                  borderWidth: (currentStep === 3 || currentStep === 4 || currentStep === 5 || currentStep === 6) ? '3px' : '1px',
+                  background: 'transparent',
+                  boxShadow: currentStep === 3
+                    ? '0 0 60px rgba(103, 232, 249, 0.7), 0 0 120px rgba(168, 85, 247, 0.5), inset 0 0 80px rgba(34, 211, 238, 0.15)'
+                    : currentStep === 4
+                    ? '0 0 50px rgba(34, 211, 238, 0.6), 0 0 100px rgba(168, 85, 247, 0.4), inset 0 0 60px rgba(34, 211, 238, 0.1)'
+                    : currentStep === 5
+                    ? '0 0 45px rgba(34, 211, 238, 0.7), 0 0 90px rgba(168, 85, 247, 0.5), inset 0 0 50px rgba(34, 211, 238, 0.12)'
+                    : currentStep === 6
+                    ? '0 0 55px rgba(34, 211, 238, 0.8), 0 0 110px rgba(168, 85, 247, 0.6), inset 0 0 70px rgba(34, 211, 238, 0.15)'
+                    : '0 0 20px rgba(34,211,238,0.25)',
+                  transition: 'all 0.3s ease',
+                }}
+                onMouseUp={() => setIsDragging(false)}
+                onMouseLeave={() => setIsDragging(false)}
+              >
+                {/* Animated gradient overlay for Steps 3, 4, 5 & 6 */}
+                {(currentStep === 3 || currentStep === 4 || currentStep === 5 || currentStep === 6) && (
+                  <motion.div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(103, 232, 249, 0.15), rgba(168, 85, 247, 0.1), rgba(103, 232, 249, 0.15))',
+                      backgroundSize: '200% 200%',
+                    }}
+                    animate={{
+                      backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                    }}
+                    transition={{
+                      duration: 5,
+                      repeat: Infinity,
+                      ease: 'linear',
+                    }}
+                  />
+                )}
+                {/* Step 3: Animated gradient overlay for Center Canvas */}
+                {currentStep === 3 && (
+                  <motion.div
+                    className="absolute inset-0 pointer-events-none z-0"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(103, 232, 249, 0.1), rgba(168, 85, 247, 0.1))',
+                      backgroundSize: '200% 200%',
+                    }}
+                    animate={{
+                      backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                    }}
+                    transition={{
+                      duration: 4,
+                      repeat: Infinity,
+                      ease: 'linear',
+                    }}
+                  />
+                )}
+                {/* Grid Canvas - same as actual game */}
+                {(currentStep >= 3) && (
+                  <div className="absolute inset-0 w-full h-full">
+                    <GridCanvas
+                      zoom={1}
+                      showRuler={false}
+                      majorEvery={5}
+                      reduceMotion={false}
+                      snapRadius={60}
+                      draggingElement={null}
+                    />
+                  </div>
+                )}
+                <CanvasDropZone
+                  currentStep={currentStep}
+                  boundaryPlaced={boundaryPlaced}
+                  onBoundaryDropped={() => {
+                    setBoundaryPosition(BOUNDARY_DROP_ZONE);
+                    setBoundaryPlaced(true);
+                    setIsDragging(false);
+                    setDragTrail([]);
+                    if (!isSoundMuted()) {
+                      playClick();
+                      playPop();
+                      playMirrorClick();
+                    }
+                    setTimeout(() => {
+                      animateBeamProgress(1500);
+                      setTimeout(() => {
+                        setBoundaryGlow(true);
+                        setTimeout(() => {
+                          setBoundaryGlow(false);
+                          setTimeout(() => setCanProceed(true), 1000);
+                        }, 800);
+                      }, 300);
+                    }, 200);
+                  }}
+                >
+                  <RefractionScene
+                    step={currentStep}
+                    beamProgress={beamProgress}
+                    boundaryPosition={boundaryPosition}
+                    boundaryAngle={boundaryAngle}
+                    boundaryPlaced={boundaryPlaced}
+                    showGhostPath={showGhostPath}
+                    showAngles={showAngles}
+                    showFish={showFish}
+                    fishHit={fishHit}
+                    boundaryGlow={boundaryGlow}
+                    n1={n1}
+                    n2={n2}
+                  />
+                </CanvasDropZone>
+
+                {/* Boundary drag element (Step 4) */}
+                {currentStep === 4 && !boundaryPlaced && (
+                  <motion.div
+                    className="absolute cursor-grab active:cursor-grabbing"
+                    style={{
+                      left: boundaryPosition.x - 50,
+                      top: boundaryPosition.y - 10,
+                      width: 100,
+                      height: 20,
+                    }}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                      if (!isSoundMuted()) playClick();
+                    }}
+                    animate={!isDragging ? {
+                      y: [0, -5, 0],
+                    } : {}}
+                    transition={{
+                      duration: 1,
+                      repeat: Infinity,
+                    }}
+                  >
+                    <div className="w-full h-4 bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent rounded border-2 border-cyan-400" />
+                  </motion.div>
+                )}
+
+                {/* Placed Boundary */}
+                {currentStep >= 4 && boundaryPlaced && (
+                  <div
+                    className="absolute cursor-pointer"
+                    style={{
+                      left: BOUNDARY_DROP_ZONE.x,
+                      top: BOUNDARY_DROP_ZONE.y,
+                      transform: 'translate(-50%, -50%)',
+                    }}
+                    onClick={() => {
+                      if (currentStep >= 5) {
+                        setSelectedBoundaryId('tutorial-boundary');
+                        if (!isSoundMuted()) playClick();
+                      }
+                    }}
+                  >
+                    <div
+                      className={`w-48 h-4 bg-gradient-to-r from-transparent via-blue-400/50 to-transparent rounded border-2 ${
+                        selectedBoundaryId === 'tutorial-boundary' ? 'border-cyan-400 shadow-[0_0_20px_#00FFFF]' : 'border-cyan-500/50'
+                      }`}
+                      style={{
+                        transform: `rotate(${boundaryAngle}deg)`,
+                        transformOrigin: 'center',
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Right Sidebar */}
+              {(currentStep >= 3) && (
+                <motion.div 
+                  className="lg:col-span-2 space-y-4 relative"
+                  initial={{ opacity: 0, x: 50 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: currentStep === 3 ? 0.3 : 0, duration: 0.5 }}
+                >
+                  {/* Step 3: Animated highlight overlay for Right Sidebar */}
+                  {currentStep === 3 && (
+                    <>
+                      <motion.div
+                        className="absolute -inset-3 rounded-2xl pointer-events-none z-10"
+                        style={{
+                          background: 'linear-gradient(135deg, rgba(244, 114, 182, 0.4), rgba(236, 72, 153, 0.3), rgba(244, 114, 182, 0.4))',
+                          backgroundSize: '200% 200%',
+                        }}
+                        animate={{
+                          backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                          boxShadow: [
+                            '0 0 30px rgba(244, 114, 182, 0.6), 0 0 60px rgba(236, 72, 153, 0.4)',
+                            '0 0 50px rgba(244, 114, 182, 0.9), 0 0 100px rgba(236, 72, 153, 0.6)',
+                            '0 0 30px rgba(244, 114, 182, 0.6), 0 0 60px rgba(236, 72, 153, 0.4)',
+                          ],
+                          scale: [1, 1.03, 1],
+                        }}
+                        transition={{
+                          duration: 3,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }}
+                      />
+                      {/* Floating particles around Right Sidebar */}
+                      {[...Array(6)].map((_, i) => (
+                        <motion.div
+                          key={i}
+                          className="absolute rounded-full pointer-events-none z-10"
+                          style={{
+                            width: '8px',
+                            height: '8px',
+                            background: 'radial-gradient(circle, #f472b6, transparent)',
+                            boxShadow: '0 0 15px #f472b6',
+                          }}
+                          initial={{
+                            x: '50%',
+                            y: '50%',
+                            opacity: 0,
+                          }}
+                          animate={{
+                            x: [
+                              '50%',
+                              `${50 + (Math.cos(i * 60 * Math.PI / 180) * 80)}%`,
+                              '50%',
+                            ],
+                            y: [
+                              '50%',
+                              `${50 + (Math.sin(i * 60 * Math.PI / 180) * 80)}%`,
+                              '50%',
+                            ],
+                            opacity: [0, 1, 0],
+                            scale: [0, 1.5, 0],
+                          }}
+                          transition={{
+                            duration: 3,
+                            repeat: Infinity,
+                            delay: i * 0.3 + 1,
+                            ease: 'easeInOut',
+                          }}
+                        />
+                      ))}
+                    </>
+                  )}
+                  <Card className="backdrop-blur-md border-2 p-5" style={{ borderColor: '#46d6ff40' }}>
+                    <div className="flex items-center gap-2 mb-3">
+                      <Clock className="w-5 h-5 text-cyan-400" />
+                      <span className="text-cyan-300 font-bold">Timer</span>
+                    </div>
+                    <div className="text-2xl font-bold text-white mb-2">2:00</div>
+                    <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
+                      <motion.div 
+                        className="h-full bg-gradient-to-r from-cyan-500 to-blue-500"
+                        initial={{ width: '100%' }}
+                        animate={{ width: '100%' }}
+                      />
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">Time remaining</p>
+                  </Card>
+
+                  <Card className="backdrop-blur-md border-2 p-5" style={{ borderColor: '#46d6ff40' }}>
+                    <div className="flex items-center gap-2 mb-3">
+                      <Target className="w-5 h-5 text-cyan-400" />
+                      <span className="text-cyan-300 font-bold">Learning Focus</span>
+                    </div>
+                    <p className="text-sm text-cyan-200 mb-2">
+                      Light bends when entering different materials
+                    </p>
+                    <p className="text-xs text-cyan-300/70">Suggested: 1 elements</p>
+                  </Card>
+
+                  {/* Refractive Index Control (for Step 3+) */}
+                  {currentStep >= 3 && (
+                    <Card className="backdrop-blur-md border-2 p-5" style={{ borderColor: '#46d6ff40' }}>
+                      <div className="flex items-center gap-2 mb-3">
+                        <TrendingUp className="w-5 h-5 text-cyan-400" />
+                        <span className="text-cyan-300 font-bold">Refractive Index</span>
+                      </div>
+                      <div className="space-y-3">
+                        <Slider
+                          value={[n2]}
+                          onValueChange={(value) => {
+                            setN2(value[0]);
+                            if (currentStep === 5 || currentStep === 7) {
+                              setBeamProgress(1);
+                              if (currentStep === 7) {
+                                setTimeout(() => {
+                                  animateBeamProgress(1500);
+                                }, 100);
+                              }
+                            }
+                            if (!isSoundMuted() && Math.random() > 0.7) {
+                              playClick();
+                            }
+                          }}
+                          min={1.0}
+                          max={2.0}
+                          step={0.01}
+                          className="w-full"
+                          disabled={currentStep === 3}
+                        />
+                        <div className="flex justify-between text-xs text-cyan-200">
+                          <span>1.0</span>
+                          <span className="font-bold">{n2.toFixed(2)}</span>
+                          <span>2.0</span>
+                        </div>
+                        {/* Material buttons */}
+                        <div className="grid grid-cols-4 gap-2 mt-3">
+                          {[
+                            { name: 'Air', value: 1.0 },
+                            { name: 'Water', value: 1.33 },
+                            { name: 'Glass', value: 1.5 },
+                            { name: 'Diamond', value: 2.42 },
+                          ].map((material) => (
+                            <button
+                              key={material.name}
+                              onClick={() => {
+                                if (currentStep !== 3) {
+                                  setN2(material.value);
+                                }
+                              }}
+                              disabled={currentStep === 3}
+                              className={`px-2 py-1.5 rounded text-xs font-medium transition-all ${
+                                Math.abs(n2 - material.value) < 0.01
+                                  ? 'bg-cyan-600 text-white border-2 border-cyan-400'
+                                  : 'bg-slate-700/50 text-slate-300 hover:bg-slate-600/50 border-2 border-transparent'
+                              } ${currentStep === 3 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                            >
+                              {material.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </Card>
+                  )}
+                </motion.div>
+              )}
+            </div>
+
+            {/* Navigation buttons */}
+            <div className="flex justify-center items-center gap-4 mt-6">
+              {onSkip && (
+                <Button
+                  onClick={onSkip}
+                  variant="outline"
+                  className="bg-slate-800/50 border-slate-500/50 text-slate-300 hover:bg-slate-700/50 px-6 py-3"
+                >
+                  <X className="mr-2 h-4 w-4" />
+                  Skip
+                </Button>
+              )}
+              {currentStep > 1 && (
+                <Button
+                  onClick={prevStep}
+                  variant="outline"
+                  className="bg-slate-800/50 border-cyan-500/50 text-cyan-300 hover:bg-cyan-900/30 px-6 py-3"
+                >
+                  Previous
+                </Button>
+              )}
+              {currentStep === 7 ? (
+                <Button
+                  onClick={onComplete}
+                  disabled={!canProceed}
+                  variant="outline"
+                  className="bg-gradient-to-r from-cyan-500 via-blue-500 to-purple-500 border-cyan-400 text-white hover:from-cyan-400 hover:via-blue-400 hover:to-purple-400 px-8 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Play className="mr-2 h-4 w-4" />
+                  Start Mission
+                </Button>
+              ) : (
+                <Button
+                  onClick={nextStep}
+                  variant="outline"
+                  className="bg-slate-800/50 border-cyan-500/50 text-cyan-300 hover:bg-cyan-900/30 px-6 py-3"
+                >
+                  Next
+                </Button>
+              )}
+            </div>
+
+            {/* Progress dots */}
+            <div className="flex justify-center gap-2 mt-6 flex-wrap max-w-4xl mx-auto">
+              {[1, 2, 3, 4, 5, 6, 7].map((step) => (
+                <motion.div
+                  key={step}
+                    className={`h-2 rounded-full transition-all ${
+                      step === currentStep
+                        ? 'bg-cyan-400 w-8 shadow-[0_0_10px_#00FFFF]'
+                        : step < currentStep
+                        ? 'bg-cyan-400/50 w-2'
+                        : 'bg-slate-600/50 w-2'
+                    }`}
+                  animate={step === currentStep ? {
+                    scale: [1, 1.2, 1],
+                  } : {}}
+                  transition={{
+                    duration: 1.5,
+                    repeat: step === currentStep ? Infinity : 0,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </DndProvider>
+  );
+}
+
+

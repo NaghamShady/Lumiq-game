@@ -877,8 +877,65 @@ function LuminaBubble({ message }: { message: string }) {
     return null; // Step2TextBox will be rendered separately
   }
   
+  // For Step 6, use special enhanced text box (handled separately in render)
+  if (message.includes("Rotating the lens changes the angle at which light enters the material")) {
+    return null; // Step 6 enhanced text box will be rendered separately
+  }
+  
+  // For Step 5, split by single newlines to create separate boxes for each line
+  if (message.includes("Refractive index (n) measures how much a material bends light")) {
+    const lines = message.split(/\n+/).filter(p => p.trim().length > 0);
+    return (
+      <div className="flex flex-row items-center justify-center gap-3 mb-4 mt-6">
+        {lines.map((line, index) => {
+          // Highlight key words with bold and purple color
+          const highlightedText = line.trim()
+            .replace(/\b(Refractive|index|measures|material|bends|light)\b/gi, '<span class="font-extrabold text-purple-300" style="text-shadow: 0 0 10px rgba(196, 181, 253, 0.8);">$1</span>')
+            .replace(/\b(Higher|stronger|bending|normal)\b/gi, '<span class="font-extrabold text-purple-300" style="text-shadow: 0 0 10px rgba(196, 181, 253, 0.8);">$1</span>')
+            .replace(/\b(slider|bending|changes)\b/gi, '<span class="font-extrabold text-purple-300" style="text-shadow: 0 0 10px rgba(196, 181, 253, 0.8);">$1</span>');
+          
+          return (
+            <motion.div
+              key={index}
+              initial={{ opacity: 0, scale: 0.8, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ delay: index * 0.1 }}
+              className="flex items-start gap-3"
+            >
+              <Lumina size="small" />
+              <div className="bg-[#0B1526]/95 backdrop-blur-md border-2 border-cyan-400 rounded-2xl px-4 py-3 shadow-[0_0_30px_rgba(34,211,238,0.5)] max-w-md">
+                <p 
+                  className="text-cyan-100 text-sm text-center leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: highlightedText }}
+                />
+              </div>
+            </motion.div>
+          );
+        })}
+      </div>
+    );
+  }
+  
   // For other steps, split by double newlines
   const paragraphs = message.split(/\n\n+/).filter(p => p.trim().length > 0);
+  
+  // If only one paragraph, render as single box (prevents duplicate boxes)
+  if (paragraphs.length === 1) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        className="flex items-start gap-3 mb-4"
+      >
+        <Lumina size="small" />
+        <div className="bg-[#0B1526]/95 backdrop-blur-md border-2 border-cyan-400 rounded-2xl px-4 py-3 shadow-[0_0_30px_rgba(34,211,238,0.5)] max-w-md">
+          <p className="text-cyan-100 text-sm text-center leading-relaxed">
+            {message.trim()}
+          </p>
+        </div>
+      </motion.div>
+    );
+  }
   
   return (
     <motion.div
@@ -949,8 +1006,8 @@ function CanvasDropZone({
         const x = offset.x - canvasRect.left;
         const y = offset.y - canvasRect.top;
         
-        // For step 4, snap to drop zone; otherwise use exact drop position
-        const dropPosition = currentStep === 4 ? BOUNDARY_DROP_ZONE : { x, y };
+        // Use exact drop position - no snapping
+        const dropPosition = { x, y };
         onBoundaryDropped(dropPosition);
       }
     },
@@ -1039,13 +1096,13 @@ function Step3Instructions() {
               />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-cyan-300 font-extrabold text-base md:text-lg mb-0.5 break-words" style={{ 
+              <p className="text-cyan-100 font-extrabold text-base md:text-lg mb-0.5 break-words" style={{ 
                 letterSpacing: '0.3px',
                 textShadow: '0 0 10px rgba(34, 211, 238, 0.8), 0 0 20px rgba(34, 211, 238, 0.5)',
               }}>
                 TOOLS — What you control
               </p>
-              <p className="text-slate-200 text-xs md:text-sm leading-tight font-medium break-words">
+              <p className="text-slate-100 text-xs md:text-sm leading-tight font-medium break-words">
                 Place lenses. You decide where light enters.
               </p>
             </div>
@@ -1073,13 +1130,13 @@ function Step3Instructions() {
               />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-purple-300 font-extrabold text-base md:text-lg mb-0.5 break-words" style={{ 
+              <p className="text-purple-100 font-extrabold text-base md:text-lg mb-0.5 break-words" style={{ 
                 letterSpacing: '0.3px',
                 textShadow: '0 0 10px rgba(168, 85, 247, 0.8), 0 0 20px rgba(168, 85, 247, 0.5)',
               }}>
                 EXPERIMENT AREA — What you test
               </p>
-              <p className="text-slate-200 text-xs md:text-sm leading-tight font-medium break-words">
+              <p className="text-slate-100 text-xs md:text-sm leading-tight font-medium break-words">
                 Your lab. Place objects and observe how light bends.
               </p>
             </div>
@@ -1107,13 +1164,13 @@ function Step3Instructions() {
               />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-pink-300 font-extrabold text-base md:text-lg mb-0.5 break-words" style={{ 
+              <p className="text-pink-100 font-extrabold text-base md:text-lg mb-0.5 break-words" style={{ 
                 letterSpacing: '0.3px',
                 textShadow: '0 0 10px rgba(244, 114, 182, 0.8), 0 0 20px rgba(244, 114, 182, 0.5)',
               }}>
                 INSIGHTS — What you learn
               </p>
-              <p className="text-slate-200 text-xs md:text-sm leading-tight font-medium break-words">
+              <p className="text-slate-100 text-xs md:text-sm leading-tight font-medium break-words">
                 Track time, focus on ideas, adjust refractive index.
               </p>
             </div>
@@ -1127,8 +1184,8 @@ function Step3Instructions() {
           transition={{ delay: 1 }}
           className="mt-4 pt-4 flex items-center justify-center"
         >
-          <p className="text-center text-slate-200 text-sm md:text-base leading-tight font-medium italic" style={{ letterSpacing: '0.2px' }}>
-            No single correct setup. <span className="text-cyan-300 font-semibold not-italic" style={{ textShadow: '0 0 10px rgba(34, 211, 238, 0.8)' }}>Experiment, observe, and learn.</span>
+          <p className="text-center text-slate-100 text-sm md:text-base leading-tight font-medium italic" style={{ letterSpacing: '0.2px' }}>
+            No single correct setup. <span className="text-cyan-100 font-semibold not-italic" style={{ textShadow: '0 0 10px rgba(34, 211, 238, 0.8)' }}>Experiment, observe, and learn.</span>
           </p>
         </motion.div>
       </div>
@@ -1254,6 +1311,11 @@ function RefractionScene({
   n1: number;
   n2: number;
 }) {
+  // Step 3: Return empty immediately - only grid should be visible
+  if (step === 3) {
+    return null;
+  }
+
   const calculateBeamPath = useCallback(() => {
     if (step === 1) {
       return [
@@ -1460,31 +1522,31 @@ function RefractionScene({
         />
       )}
 
-      {/* Normal line - Show for Step 3+ with pulse animation on Step 3 */}
-      {((step >= 3 && boundaryPlaced) || (showAngles && hitPoint && normal)) && hitPoint && normal && (
+      {/* Normal line - Show for Step 4+ */}
+      {/* For Step 5, make it more prominent and glow on slider change */}
+      {((step >= 4 && boundaryPlaced) || (showAngles && hitPoint && normal)) && hitPoint && normal && (
         <motion.line
           x1={hitPoint.x - normal.x * 80}
           y1={hitPoint.y - normal.y * 80}
           x2={hitPoint.x + normal.x * 80}
           y2={hitPoint.y + normal.y * 80}
-          stroke="#ffffff"
-          strokeWidth={step === 3 ? "3" : "2"}
+          stroke={step === 5 ? "#46D6FF" : "#ffffff"}
+          strokeWidth={step === 5 ? "3" : "2"}
           strokeDasharray="6 4"
-          opacity={step === 3 ? 1 : 0.8}
+          opacity={step === 5 ? 0.9 : 0.8}
           initial={{ pathLength: 0 }}
-          animate={step === 3 ? {
+          animate={{ 
             pathLength: 1,
-            opacity: [0.7, 1, 0.7],
-            strokeWidth: [2, 3, 2],
-          } : { pathLength: 1 }}
-          transition={step === 3 ? {
-            pathLength: { duration: 0.8 },
-            opacity: { duration: 1.5, repeat: Infinity },
-            strokeWidth: { duration: 1.5, repeat: Infinity },
-          } : { duration: 0.8 }}
-          style={step === 3 ? {
-            filter: 'drop-shadow(0 0 10px #ffffff), drop-shadow(0 0 20px rgba(255, 255, 255, 0.6))',
-          } : {}}
+            opacity: step === 5 ? [0.7, 1, 0.7] : 0.8,
+            strokeWidth: step === 5 ? [2, 3, 2] : 2,
+          }}
+          transition={{ 
+            duration: step === 5 ? 1.5 : 0.8,
+            repeat: step === 5 ? Infinity : 0,
+          }}
+          style={{
+            filter: step === 5 ? 'drop-shadow(0 0 8px rgba(70, 214, 255, 0.8))' : 'none',
+          }}
         />
       )}
 
@@ -1901,7 +1963,7 @@ function RefractionScene({
         }}
       />
     </svg>
-    {/* Crystal Fish */}
+    {/* Crystal Bat Target - Step 10+ only (Step 7 uses SimulationCanvas) */}
     {showFish && step >= 10 && (
       <div
         className="absolute pointer-events-none"
@@ -1951,40 +2013,59 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
   const [showReinforcement, setShowReinforcement] = useState(false);
   const [showBendingHighlight, setShowBendingHighlight] = useState(false);
   const [predictBeamResult, setPredictBeamResult] = useState<SimulationResult | null>(null); // For Step 4 beam rendering
+  const [sliderChanged, setSliderChanged] = useState(false); // Track slider changes for Step 5 normal line glow
+  const [showPrediction, setShowPrediction] = useState(true); // Show prediction prompt for Step 5
+  const [showObservation, setShowObservation] = useState(false); // Show observation after slider interaction
+  const [angleInteracted, setAngleInteracted] = useState(false); // Track if user has rotated the lens in Step 6
+  const [targetHit, setTargetHit] = useState(false); // Track if target is hit in Step 7
+  const [angleAdjusted, setAngleAdjusted] = useState(false); // Track if angle was adjusted in Step 7
+  const [refractiveIndexAdjusted, setRefractiveIndexAdjusted] = useState(false); // Track if refractive index was adjusted in Step 7
+  const [showHint, setShowHint] = useState(false); // Show hint text for Step 7
+  const [hintAttempts, setHintAttempts] = useState(0); // Track failed attempts for Step 7
+  const [showSuccessFeedback, setShowSuccessFeedback] = useState(false); // Show success message for Step 7
   
   const canvasRef = useRef<HTMLDivElement>(null);
   const beamAnimationRef = useRef<number | null>(null);
   
   // Game-like light source and target
-  const lightSource: PhysicsPoint = { x: LIGHT_SOURCE.x, y: LIGHT_SOURCE.y };
-  const target: PhysicsPoint = { x: CANVAS_WIDTH - 100, y: CANVAS_HEIGHT / 2 };
+  // For step 4, 5, and 6, position light source at middle of left side (centered vertically)
+  // Step 4/5/6 canvas height is CANVAS_HEIGHT - 200 = 400, so center is at 200
+  const step4CanvasHeight = CANVAS_HEIGHT - 200;
+  const lightSource: PhysicsPoint = (currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7 || currentStep === 8)
+    ? { x: 100, y: step4CanvasHeight / 2 }
+    : { x: LIGHT_SOURCE.x, y: LIGHT_SOURCE.y };
+  // Target position - for Step 7, position it on the right side, slightly below center
+  const target: PhysicsPoint = currentStep === 7 
+    ? { x: CANVAS_WIDTH - 120, y: (CANVAS_HEIGHT - 200) / 2 + 80 } // Step 7 target position
+    : { x: CANVAS_WIDTH - 100, y: CANVAS_HEIGHT / 2 };
   
-  // Calculate beam path for Step 4 in predict mode (tutorial-only)
+  // Calculate beam path for Step 4, 5, 6, and 7 in predict mode (tutorial-only)
   useEffect(() => {
-    if (currentStep === 4 && elements.length > 0) {
+    if ((currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7 || currentStep === 8) && elements.length > 0) {
       const result = simulateLightPath(
         lightSource,
         { x: 1, y: 0 },
         elements,
-        target,
+        (currentStep === 7 || currentStep === 8) ? target : { x: -1000, y: -1000 }, // Use target for Step 7 and 8 (Step 8 hides it visually but uses same calculation)
         15,
         CANVAS_WIDTH,
-        CANVAS_HEIGHT,
+        (currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7 || currentStep === 8) ? (CANVAS_HEIGHT - 200) : CANVAS_HEIGHT, // Same height for Steps 4-8
         3
       );
       setPredictBeamResult(result);
-    } else {
+      // For Step 6, 7, and 8, also update beam progress when elements change
+      if (currentStep === 6 || currentStep === 7 || currentStep === 8) {
+        setBeamProgress(1);
+      }
+    } else if (currentStep !== 4 && currentStep !== 5 && currentStep !== 6 && currentStep !== 7 && currentStep !== 8) {
       setPredictBeamResult(null);
     }
-  }, [currentStep, elements, lightSource, target]);
+  }, [currentStep, elements, lightSource, target, n2]); // Add n2 dependency to update when refractive index changes
   
   // Game-like handlers
   const handleAddElement = useCallback((element: OpticalElement) => {
-    // For step 4, snap to drop zone
-    const finalPosition = currentStep === 4 ? BOUNDARY_DROP_ZONE : element.position;
     const newElement: OpticalElement = {
       ...element,
-      position: finalPosition,
       properties: {
         ...element.properties,
         refractiveIndex: element.properties?.refractiveIndex ?? n2,
@@ -2010,7 +2091,24 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
       playPop();
       playMirrorClick();
     }
-  }, [currentStep, n2]);
+    
+    // For Step 7 and 8, calculate beam path when lens is placed
+    if ((currentStep === 7 || currentStep === 8) && lightSource) {
+      const updatedElements = [...elements, newElement];
+      const result = simulateLightPath(
+        lightSource,
+        { x: 1, y: 0 },
+        updatedElements,
+        target,
+        15,
+        CANVAS_WIDTH,
+        CANVAS_HEIGHT - 200,
+        3
+      );
+      setPredictBeamResult(result);
+      setBeamProgress(1);
+    }
+  }, [currentStep, n2, elements, lightSource, target]);
 
   const handleUpdateElement = useCallback((id: string, updates: Partial<OpticalElement>) => {
     setElements((prev) => 
@@ -2089,6 +2187,15 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
     setShowAngles(currentStep === 5);
   }, [currentStep]);
 
+  // Step 5 initialization - reset prediction/observation states
+  useEffect(() => {
+    if (currentStep === 5) {
+      setShowPrediction(true);
+      setShowObservation(false);
+      setSliderChanged(false);
+    }
+  }, [currentStep]);
+
   // Step initialization effects
   useEffect(() => {
     if (currentStep === 1) {
@@ -2124,18 +2231,18 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
 
   useEffect(() => {
     if (currentStep === 3) {
-      // Step 3: The Normal Line - Show normal line with pulse animation
-      setBoundaryPlaced(true);
+      // Step 3: Empty grid - no visual elements, just the layout explanation
+      setBoundaryPlaced(false);
       setBoundaryPosition(BOUNDARY_DROP_ZONE);
       setBoundaryAngle(0);
       setN2(N_GLASS);
       setShowAngles(false);
+      setBeamProgress(0);
       setTimeout(() => {
-        animateBeamProgress(1500);
-        setTimeout(() => setCanProceed(true), 2500);
+        setCanProceed(true);
       }, 500);
     }
-  }, [currentStep, animateBeamProgress]);
+  }, [currentStep]);
 
   useEffect(() => {
     if (currentStep === 4) {
@@ -2157,7 +2264,7 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
   
   // Update element refractive index when n2 changes
   useEffect(() => {
-    if (currentStep === 4 && elements.length > 0) {
+    if ((currentStep === 4 || currentStep === 5 || currentStep === 6) && elements.length > 0) {
       setElements((prev) => 
         prev.map(el => ({
           ...el,
@@ -2167,65 +2274,167 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
           }
         }))
       );
+      // For step 5, mark as interacted when refractive index changes
+      if (currentStep === 5) {
+        setHasInteracted(true);
+        setTimeout(() => setCanProceed(true), 500);
+      }
     }
   }, [n2, currentStep]);
 
   useEffect(() => {
     if (currentStep === 5) {
-      // Step 5: Predict Phase - Show predict phase, disable launch button
+      // Step 5: Copy setup from step 4 - preserve lens placement and show refractive index effect
+      // Elements are preserved from step 4 (not cleared)
       setBoundaryPlaced(true);
-      setBoundaryPosition(BOUNDARY_DROP_ZONE);
-      setBoundaryAngle(0);
-      setN2(N_GLASS);
+      // Keep elements from step 4 - don't clear them
       setShowAngles(false);
-      setCanProceed(true); // Allow proceeding after reading
+      setCanProceed(false); // Don't allow proceeding until they interact with refractive index
+      setHasInteracted(false);
     }
   }, [currentStep]);
 
   useEffect(() => {
     if (currentStep === 6) {
-      // Step 6: Simulate - Show beam launching with Snell's Law mention
-      setBoundaryPlaced(true);
-      setBoundaryPosition(BOUNDARY_DROP_ZONE);
-      setBoundaryAngle(0);
-      setN2(N_GLASS);
-      setShowAngles(false);
-      setTimeout(() => {
-        animateBeamProgress(1500);
-        setTimeout(() => setCanProceed(true), 2500);
-      }, 500);
+      // Step 6: Angles Control Bending Direction - Exact same setup as Step 5
+      // Preserve everything from Step 5: elements, n2, lens placement, light source position
+      // Keep showAngles false like Step 5 (we'll show incident angle separately)
+      setShowAngles(false); // Same as Step 5
+      setCanProceed(false); // Wait for user interaction
+      setHasInteracted(false);
+      // Auto-select the lens element if available
+      if (elements.length > 0 && !selectedElementId) {
+        setSelectedElementId(elements[0].id);
+      }
+      // Recalculate beam with current state (same as Step 5)
+      if (elements.length > 0 && lightSource) {
+        const result = simulateLightPath(
+          lightSource,
+          { x: 1, y: 0 },
+          elements,
+          { x: -1000, y: -1000 },
+          15,
+          CANVAS_WIDTH,
+          CANVAS_HEIGHT,
+          3
+        );
+        setPredictBeamResult(result);
+        setBeamProgress(1);
+      }
     }
-  }, [currentStep, animateBeamProgress]);
+  }, [currentStep, elements, lightSource, selectedElementId]);
 
   useEffect(() => {
     if (currentStep === 7) {
-      // Step 7: Compare - Highlight angles in stats
-      setBoundaryPlaced(true);
-      setBoundaryPosition(BOUNDARY_DROP_ZONE);
-      setBoundaryAngle(0);
-      setN2(N_GLASS);
-      setShowAngles(true);
-      setTimeout(() => {
-        animateBeamProgress(1500);
-        setTimeout(() => setCanProceed(true), 2500);
-      }, 500);
+      // Step 7: Aiming with Angle + Refractive Index - Clear elements, user must drag and drop lens
+      // Clear any existing elements so user starts fresh
+      setElements([]);
+      setSelectedElementId(null);
+      setShowAngles(true); // Show normal line and incident angle
+      setShowFish(true); // Show target (CrystalBat)
+      setTargetHit(false); // Reset target hit state
+      setAngleAdjusted(false); // Reset angle adjustment tracking
+      setRefractiveIndexAdjusted(false); // Reset refractive index adjustment tracking
+      setCanProceed(false); // Wait for target hit with both controls
+      setShowHint(false); // Reset hint display
+      setHintAttempts(0); // Reset hint attempts
+      setShowSuccessFeedback(false); // Reset success feedback
+      // Clear beam result until lens is placed
+      setPredictBeamResult(null);
+      setBeamProgress(0);
+      
+      // Show hint after 3-4 seconds if user hasn't hit target
+      const hintTimer = setTimeout(() => {
+        setShowHint(true);
+      }, 3500);
+      
+      return () => clearTimeout(hintTimer);
+    } else if (currentStep !== 8) {
+      // Hide target for other steps (but preserve Step 8 state from Step 7)
+      setShowFish(false);
+      setTargetHit(false);
+      setAngleAdjusted(false);
+      setRefractiveIndexAdjusted(false);
+      setShowHint(false);
+      setHintAttempts(0);
+      setShowSuccessFeedback(false);
     }
-  }, [currentStep, animateBeamProgress]);
+  }, [currentStep]);
+
+  // Hit detection for Step 7 - check if refracted beam hits the target
+  useEffect(() => {
+    if (currentStep === 7 && predictBeamResult && elements.length > 0) {
+      // Get the final segment of the beam path
+      const segments = predictBeamResult.segments;
+      if (segments.length > 0) {
+        const finalSegment = segments[segments.length - 1];
+        const beamEnd = finalSegment.end;
+        
+        // Calculate distance from target to beam end
+        const distance = Math.sqrt(
+          (beamEnd.x - target.x) ** 2 + (beamEnd.y - target.y) ** 2
+        );
+        
+        // Threshold for hit detection (target radius ~50px, so 100px is reasonable)
+        const isHit = distance < 100;
+        
+        if (isHit && !targetHit) {
+          setTargetHit(true);
+          // Show success message immediately when target is hit
+          setShowSuccessFeedback(true);
+          if (!isSoundMuted()) {
+            playSparkle();
+            playChime(1000, 300);
+          }
+          // Enable next button when target is hit
+          // But encourage adjusting both controls for better learning
+          if (angleAdjusted && refractiveIndexAdjusted) {
+            setCanProceed(true);
+          } else {
+            // Still enable next button, but show message encouraging both controls
+            setCanProceed(true);
+            // Show hint if controls not adjusted yet
+            setHintAttempts(prev => prev + 1);
+            if (hintAttempts >= 0) {
+              setShowHint(true);
+            }
+          }
+        } else if (!isHit && targetHit) {
+          // Reset if beam moves away
+          setTargetHit(false);
+          setCanProceed(false);
+          setShowSuccessFeedback(false);
+          // Increment hint attempts on failed attempt
+          setHintAttempts(prev => prev + 1);
+          if (hintAttempts >= 0) {
+            setShowHint(true);
+          }
+        }
+      }
+    }
+  }, [currentStep, predictBeamResult, target, targetHit, elements, angleAdjusted, refractiveIndexAdjusted]);
 
   useEffect(() => {
     if (currentStep === 8) {
-      // Step 8: Reflection vs Refraction - Show comparison
-      setBoundaryPlaced(true);
-      setBoundaryPosition(BOUNDARY_DROP_ZONE);
-      setBoundaryAngle(0);
-      setN2(N_GLASS);
-      setShowAngles(false);
+      // Step 8: Conceptual Snell's Law - Keep EXACT same setup as Step 7, preserve everything
+      // Don't clear elements - keep the lens from Step 7
+      // Don't reset beam progress - show the same beam that was in Step 7
+      // Don't clear beam result - preserve the beam path
+      setShowAngles(true); // Show angles to demonstrate the relationship
+      setShowFish(false); // Hide target - this is exploration, not aiming
+      setTargetHit(false);
+      // Preserve selected element if one was selected in Step 7
+      // Keep beam progress and beam result from Step 7
+      // If beam is already calculated from Step 7, show it immediately
+      if (predictBeamResult && elements.length > 0) {
+        setBeamProgress(1); // Show full beam immediately
+      }
+      // Enable interaction immediately - this is about understanding, not testing
       setTimeout(() => {
-        animateBeamProgress(1500);
-        setTimeout(() => setCanProceed(true), 3000);
-      }, 500);
+        setCanProceed(true); // Enable immediately for exploration
+      }, 100);
     }
-  }, [currentStep, animateBeamProgress]);
+  }, [currentStep, animateBeamProgress, predictBeamResult, elements.length]);
 
 
   const handleBoundaryDrag = useCallback((e: React.MouseEvent | MouseEvent) => {
@@ -2284,7 +2493,7 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
     }
   }, [isDragging, currentStep, handleBoundaryDrag]);
 
-  const getStepText = (): { title: string; luminaMessage: string; formula?: string; note?: string; clearAllMessage?: string; hint?: string } => {
+  const getStepText = (): { title: string; luminaMessage: string; subtitle?: string; formula?: string; note?: string; clearAllMessage?: string; hint?: string } => {
     switch (currentStep) {
       case 1:
         return {
@@ -2308,24 +2517,24 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
         };
       case 5:
         return {
-          title: "Predict the Bending",
-          luminaMessage: "Before launching the beam, predict how the light will bend when it enters the material.",
-          hint: "Higher refractive index bends light closer to the normal.",
+          title: "Refractive Index",
+          luminaMessage: "Refractive index (n) measures how much a material bends light.\n\nHigher n → stronger bending toward the normal.\n\nUse the slider to see how bending changes.",
+          hint: "",
         };
       case 6:
         return {
-          title: "Simulate",
-          luminaMessage: "This bending follows Snell's Law — no formula needed yet.",
+          title: "Angles Control Bending Direction",
+          luminaMessage: "Rotating the lens changes the angle at which light enters the material.\n\nThe angle to the normal controls the direction of the refracted beam.\n\nYou control where light goes by controlling the angle.",
         };
       case 7:
         return {
-          title: "Compare the Angles",
-          luminaMessage: "Notice how the refracted angle changes when light enters a new material.",
+          title: "Aiming the Light",
+          luminaMessage: "Light does not bend by chance.\n\n🔄 Angle controls where the light goes.\n\n🔍 Refractive index controls how much it bends.\n\nUse both together to guide the beam to the target.",
         };
       case 8:
         return {
-          title: "Reflection vs Refraction",
-          luminaMessage: "Reflection bounces light back.\n\nRefraction bends light forward into a new material.",
+          title: "The Rule Behind the Bending",
+          luminaMessage: "", // No Lumina message - text box handles it
         };
       default:
         return { title: "", luminaMessage: "" };
@@ -2757,12 +2966,12 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                           }}
                         />
                         
-                        {/* Refracted ray (cyan) - Enhanced and polished */}
+                        {/* Refracted ray (cyan) - Enhanced and polished with more dense bending */}
                         <motion.line
                           x1="280"
                           y1="150"
-                          x2="420"
-                          y2="210"
+                          x2="400"
+                          y2="240"
                           stroke="#46D6FF"
                           strokeWidth="6.5"
                           strokeLinecap="round"
@@ -2850,7 +3059,7 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
               
             {/* Navigation buttons - at bottom */}
             <motion.div 
-              className="flex justify-center items-center gap-4 pb-4 w-full"
+              className={`flex justify-center items-center gap-4 pb-4 w-full ${currentStep === 1 ? 'mt-8 md:mt-12' : ''}`}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 1 }}
@@ -2928,13 +3137,7 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                 className="w-full text-center mb-1"
               >
                 <motion.h3 
-                  className={`font-bold mb-1 ${
-                    currentStep === 7 
-                      ? 'text-5xl md:text-6xl lg:text-7xl' 
-                      : currentStep === 3
-                      ? 'text-4xl md:text-5xl'
-                      : 'text-4xl md:text-5xl'
-                  }`}
+                  className={`font-bold text-5xl md:text-6xl lg:text-7xl ${currentStep === 6 ? 'mb-2' : 'mb-6'}`}
                   style={{
                     background: currentStep === 3 
                       ? 'linear-gradient(135deg, #67e8f9, #a78bfa, #f472b6, #67e8f9)'
@@ -2962,161 +3165,546 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                   {getStepText().title}
                 </motion.h3>
                 {currentStep === 3 ? (
+                  <div className="mt-6">
                   <Step3Instructions />
+                  </div>
                 ) : currentStep === 4 ? (
+                  <div className="mt-6">
                   <Step4Instructions />
+                  </div>
                 ) : (
-                  <div className="mb-4 flex flex-col items-center gap-3">
+                  <div className={`flex flex-col items-center gap-3 ${currentStep === 6 ? 'mb-1' : 'mb-4'}`}>
                     {currentStep === 1 ? (
                       <Step1TextBoxes />
                     ) : null}
                     {/* Don't show LuminaBubble for Step 1 - Step1TextBoxes handles it */}
-                    {currentStep !== 1 && currentStep !== 2 && getStepText().luminaMessage && (
-                      <LuminaBubble message={getStepText().luminaMessage} />
-                    )}
-                    {currentStep === 5 && getStepText().hint ? (
-                      <div className="mb-2 flex flex-col items-center gap-2">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 w-full max-w-4xl">
+                    {/* For step 5, only render once with a unique key to prevent duplicates */}
+                    {/* Step 6: Enhanced text box */}
+                    {currentStep === 6 && (
                           <motion.div
+                        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ duration: 0.6, ease: "easeOut" }}
+                        className="w-full max-w-4xl mx-auto mt-1 mb-1"
+                      >
+                          <motion.div
+                          className="bg-gradient-to-br from-slate-900/98 via-slate-800/98 to-slate-900/98 backdrop-blur-2xl border-2 rounded-xl overflow-hidden relative"
+                          style={{
+                            borderColor: 'rgba(34, 211, 238, 1)',
+                            borderWidth: '3px',
+                            padding: '0.75rem 1.25rem',
+                            boxShadow: '0 0 80px rgba(34, 211, 238, 0.8), 0 0 150px rgba(139, 92, 246, 0.6), 0 0 200px rgba(34, 211, 238, 0.3), inset 0 0 100px rgba(34, 211, 238, 0.2), inset 0 0 150px rgba(139, 92, 246, 0.15)',
+                          }}
+                          animate={{
+                            boxShadow: [
+                              '0 0 80px rgba(34, 211, 238, 0.8), 0 0 150px rgba(139, 92, 246, 0.6), 0 0 200px rgba(34, 211, 238, 0.3), inset 0 0 100px rgba(34, 211, 238, 0.2), inset 0 0 150px rgba(139, 92, 246, 0.15)',
+                              '0 0 100px rgba(34, 211, 238, 1), 0 0 180px rgba(139, 92, 246, 0.8), 0 0 250px rgba(34, 211, 238, 0.4), inset 0 0 120px rgba(34, 211, 238, 0.25), inset 0 0 180px rgba(139, 92, 246, 0.2)',
+                              '0 0 80px rgba(34, 211, 238, 0.8), 0 0 150px rgba(139, 92, 246, 0.6), 0 0 200px rgba(34, 211, 238, 0.3), inset 0 0 100px rgba(34, 211, 238, 0.2), inset 0 0 150px rgba(139, 92, 246, 0.15)',
+                            ],
+                            borderColor: [
+                              'rgba(34, 211, 238, 1)',
+                              'rgba(34, 211, 238, 0.8)',
+                              'rgba(34, 211, 238, 1)',
+                            ],
+                          }}
+                          transition={{
+                            duration: 4,
+                            repeat: Infinity,
+                            ease: "easeInOut",
+                          }}
+                        >
+                          {/* Animated gradient background */}
+                          <motion.div
+                            className="absolute inset-0 bg-gradient-to-r from-cyan-500/20 via-blue-500/25 via-purple-500/20 to-cyan-500/20"
+                            animate={{
+                              backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                              opacity: [0.5, 0.8, 0.5],
+                            }}
+                            transition={{
+                              duration: 5,
+                              repeat: Infinity,
+                              ease: "linear",
+                            }}
+                            style={{
+                              backgroundSize: '200% 200%',
+                            }}
+                          />
+                          {/* Enhanced corner accent glows */}
+                          <motion.div 
+                            className="absolute top-0 left-0 w-40 h-40 bg-cyan-500/30 rounded-full blur-3xl"
+                            animate={{
+                              scale: [1, 1.2, 1],
+                              opacity: [0.3, 0.5, 0.3],
+                            }}
+                            transition={{
+                              duration: 3,
+                              repeat: Infinity,
+                              ease: "easeInOut",
+                            }}
+                          />
+                          <motion.div 
+                            className="absolute bottom-0 right-0 w-48 h-48 bg-purple-500/30 rounded-full blur-3xl"
+                            animate={{
+                              scale: [1, 1.3, 1],
+                              opacity: [0.3, 0.5, 0.3],
+                            }}
+                            transition={{
+                              duration: 3,
+                              repeat: Infinity,
+                              ease: "easeInOut",
+                              delay: 0.5,
+                            }}
+                          />
+                          {/* Top and bottom accent lines */}
+                          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent" />
+                          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-purple-400/60 to-transparent" />
+                          
+                          <div className="relative z-10 space-y-1 text-center">
+                            <motion.p
+                              className="text-cyan-50 text-base md:text-lg font-medium leading-snug"
                             initial={{ opacity: 0, x: -20 }}
                             animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.1 }}
-                            className="bg-[#0B1526]/95 backdrop-blur-md border-2 border-cyan-400 rounded-xl px-4 py-3 shadow-[0_0_30px_rgba(34,211,238,0.5)]"
-                          >
-                            <div className="text-center">
-                              <p className="text-cyan-300 font-bold text-base mb-2">🎯 Step 1: Predict</p>
-                              <p className="text-cyan-100 text-xs leading-tight">Choose the material and angle based on what you learned</p>
-                            </div>
-                          </motion.div>
+                              transition={{ delay: 0.3, duration: 0.5 }}
+                              style={{
+                                textShadow: '0 0 15px rgba(34, 211, 238, 0.6), 0 2px 4px rgba(0, 0, 0, 0.3)',
+                              }}
+                            >
+                              <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>Rotating</span> the <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>lens</span> changes the <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>angle</span> at which <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>light enters</span> the <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>material</span>.
+                            </motion.p>
+                            <motion.p
+                              className="text-cyan-50 text-base md:text-lg font-medium leading-snug"
+                              initial={{ opacity: 0, x: -20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: 0.5, duration: 0.5 }}
+                              style={{
+                                textShadow: '0 0 15px rgba(34, 211, 238, 0.6), 0 2px 4px rgba(0, 0, 0, 0.3)',
+                              }}
+                            >
+                              The <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>angle</span> to the <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>normal</span> <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>controls</span> the <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>direction</span> of the <span className="font-extrabold text-purple-300" style={{ textShadow: '0 0 10px rgba(196, 181, 253, 0.8)' }}>refracted beam</span>.
+                            </motion.p>
+                            <motion.p
+                              className="text-yellow-300 text-base md:text-lg font-bold leading-snug mt-1"
+                              initial={{ opacity: 0, scale: 0.95 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={{ delay: 0.7, duration: 0.5, type: "spring", stiffness: 200 }}
+                              style={{
+                                textShadow: '0 0 20px rgba(251, 191, 36, 1), 0 0 40px rgba(251, 191, 36, 0.8), 0 2px 4px rgba(0, 0, 0, 0.4)',
+                              }}
+                            >
+                              You <span className="font-extrabold text-yellow-200" style={{ textShadow: '0 0 12px rgba(254, 240, 138, 1)' }}>control</span> where <span className="font-extrabold text-yellow-200" style={{ textShadow: '0 0 12px rgba(254, 240, 138, 1)' }}>light goes</span> by <span className="font-extrabold text-yellow-200" style={{ textShadow: '0 0 12px rgba(254, 240, 138, 1)' }}>controlling</span> the <span className="font-extrabold text-yellow-200" style={{ textShadow: '0 0 12px rgba(254, 240, 138, 1)' }}>angle</span>.
+                            </motion.p>
+                            {/* Step 6: Secondary reinforcement line */}
+                            <motion.p
+                              className="text-slate-400 text-xs font-normal leading-tight mt-1 pt-1 border-t border-slate-600/50"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 0.7 }}
+                              transition={{ delay: 1, duration: 0.5 }}
+                              style={{
+                                fontStyle: 'italic',
+                              }}
+                            >
+                              This changes the <span className="text-cyan-300 font-semibold">direction</span>, not how <span className="text-purple-300 font-semibold">strong</span> the bending is.
+                            </motion.p>
+                            {/* Step 6: Completion goal indicator */}
+                            {angleInteracted && (
                           <motion.div
-                            initial={{ opacity: 0, y: 20 }}
+                                className="flex items-center justify-center gap-2 mt-1 pt-1 border-t border-cyan-500/30"
+                                initial={{ opacity: 0, y: 5 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.2 }}
-                            className="bg-[#0B1526]/95 backdrop-blur-md border-2 border-cyan-400 rounded-xl px-4 py-3 shadow-[0_0_30px_rgba(34,211,238,0.5)]"
+                                transition={{ duration: 0.4 }}
                           >
-                            <div className="text-center">
-                              <p className="text-cyan-300 font-bold text-base mb-2">▶️ Step 2: Simulate</p>
-                              <p className="text-cyan-100 text-xs leading-tight">Click 'Launch Beam' to see what happens</p>
-                            </div>
-                          </motion.div>
                           <motion.div
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.3 }}
-                            className="bg-[#0B1526]/95 backdrop-blur-md border-2 border-cyan-400 rounded-xl px-4 py-3 shadow-[0_0_30px_rgba(34,211,238,0.5)]"
-                          >
-                            <div className="text-center">
-                              <p className="text-cyan-300 font-bold text-base mb-2">📊 Step 3: Compare</p>
-                              <p className="text-cyan-100 text-xs leading-tight">See how accurate you were!</p>
-                            </div>
+                                  animate={{ scale: [1, 1.2, 1] }}
+                                  transition={{ duration: 0.5, repeat: 1 }}
+                                  className="text-cyan-400"
+                                >
+                                  ✓
                           </motion.div>
+                                <span className="text-xs text-cyan-300 font-medium">
+                                  Great! You've explored how angles control direction.
+                                </span>
+                      </motion.div>
+                            )}
                         </div>
-                      </div>
-                    ) : getStepText().luminaMessage ? (
-                      <LuminaBubble message={getStepText().luminaMessage} />
-                    ) : null}
-                    {/* Step 5 - Hint text */}
-                    {currentStep === 5 && getStepText().hint && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.5 }}
-                        className="bg-[#0B1526]/90 backdrop-blur-md border border-cyan-400/50 rounded-lg px-4 py-3 shadow-[0_0_20px_rgba(34,211,238,0.3)] max-w-2xl"
-                      >
-                        <p className="text-cyan-200 text-sm text-center italic">
-                          💡 {getStepText().hint}
-                        </p>
+                        </motion.div>
                       </motion.div>
                     )}
-                    {/* Step 6 - Snell's Law overlay */}
-                    {currentStep === 6 && (
+                    {/* Step 7: Two enhanced text boxes */}
+                    {currentStep === 7 && (
+                      <div className="flex flex-col items-center gap-4 mb-2 mt-1">
+                        {/* First Box: Concept Statements */}
                       <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: 1 }}
-                        className="absolute top-20 left-1/2 transform -translate-x-1/2 bg-[#0B1526]/95 backdrop-blur-md border border-cyan-400/60 rounded-lg px-4 py-2 shadow-[0_0_20px_rgba(34,211,238,0.4)] z-50"
-                      >
-                        <p className="text-cyan-200 text-sm text-center">
-                          {getStepText().luminaMessage}
-                        </p>
+                          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          transition={{ delay: 0.2, type: 'spring', stiffness: 150, damping: 20 }}
+                          className="relative"
+                          style={{ maxWidth: '56rem', width: '100%' }}
+                        >
+                          <motion.div
+                            className="relative bg-gradient-to-br from-slate-900/95 via-slate-800/95 to-slate-900/95 backdrop-blur-xl border-2 rounded-xl px-5 py-4 overflow-hidden"
+                            style={{
+                              borderColor: '#22d3ee',
+                              boxShadow: '0 0 35px rgba(34, 211, 238, 0.5), inset 0 0 25px rgba(34, 211, 238, 0.08), 0 4px 20px rgba(0, 0, 0, 0.4)',
+                            }}
+                            animate={{
+                              boxShadow: [
+                                '0 0 35px rgba(34, 211, 238, 0.5), inset 0 0 25px rgba(34, 211, 238, 0.08), 0 4px 20px rgba(0, 0, 0, 0.4)',
+                                '0 0 50px rgba(34, 211, 238, 0.75), inset 0 0 40px rgba(34, 211, 238, 0.15), 0 4px 20px rgba(0, 0, 0, 0.4)',
+                                '0 0 35px rgba(34, 211, 238, 0.5), inset 0 0 25px rgba(34, 211, 238, 0.08), 0 4px 20px rgba(0, 0, 0, 0.4)',
+                              ],
+                            }}
+                            transition={{
+                              duration: 3,
+                              repeat: Infinity,
+                              ease: 'easeInOut',
+                            }}
+                          >
+                            {/* Subtle animated gradient overlay */}
+                            <motion.div
+                              className="absolute inset-0 pointer-events-none"
+                              style={{
+                                background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.08), rgba(168, 85, 247, 0.06), rgba(34, 211, 238, 0.08))',
+                                backgroundSize: '200% 200%',
+                              }}
+                              animate={{
+                                backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                              }}
+                              transition={{
+                                duration: 8,
+                                repeat: Infinity,
+                                ease: 'linear',
+                              }}
+                            />
+                            {/* Subtle corner accents */}
+                            <div className="absolute top-0 left-0 w-24 h-24 bg-cyan-500/15 rounded-full blur-2xl" />
+                            <div className="absolute bottom-0 right-0 w-24 h-24 bg-purple-500/15 rounded-full blur-2xl" />
+                            {/* Clean accent line */}
+                            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
+                            
+                            <div className="relative z-10 space-y-2 text-center">
+                              <motion.p
+                                className="text-cyan-50 text-base md:text-lg font-semibold leading-relaxed"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.3, duration: 0.5 }}
+                                style={{
+                                  textShadow: '0 2px 8px rgba(0, 0, 0, 0.3), 0 0 20px rgba(34, 211, 238, 0.4)',
+                                }}
+                              >
+                                Light does not bend by chance.
+                              </motion.p>
+                              <motion.p
+                                className="text-cyan-50 text-base md:text-lg font-semibold leading-relaxed"
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.5, duration: 0.5 }}
+                                style={{
+                                  textShadow: '0 2px 8px rgba(0, 0, 0, 0.3), 0 0 20px rgba(34, 211, 238, 0.4)',
+                                }}
+                              >
+                                <span className="font-bold text-cyan-300" style={{ textShadow: '0 0 12px rgba(34, 211, 238, 0.8), 0 0 20px rgba(34, 211, 238, 0.5)' }}>🔄 Angle</span> controls where the <span className="font-bold text-cyan-300" style={{ textShadow: '0 0 12px rgba(34, 211, 238, 0.8), 0 0 20px rgba(34, 211, 238, 0.5)' }}>light goes</span>.
+                              </motion.p>
+                              <motion.p
+                                className="text-cyan-50 text-base md:text-lg font-semibold leading-relaxed"
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.7, duration: 0.5 }}
+                                style={{
+                                  textShadow: '0 2px 8px rgba(0, 0, 0, 0.3), 0 0 20px rgba(34, 211, 238, 0.4)',
+                                }}
+                              >
+                                <span className="font-bold text-cyan-300" style={{ textShadow: '0 0 12px rgba(34, 211, 238, 0.8), 0 0 20px rgba(34, 211, 238, 0.5)' }}>🔍 Refractive index</span> controls how <span className="font-bold text-cyan-300" style={{ textShadow: '0 0 12px rgba(34, 211, 238, 0.8), 0 0 20px rgba(34, 211, 238, 0.5)' }}>much it bends</span>.
+                              </motion.p>
+                            </div>
                       </motion.div>
+                        </motion.div>
+
+                        {/* Second Box: Action/Instruction */}
+                      <motion.div
+                          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          transition={{ delay: 0.4, type: 'spring', stiffness: 150, damping: 20 }}
+                          className="relative"
+                          style={{ maxWidth: '56rem', width: '100%' }}
+                        >
+                          <div className="text-center">
+                            <motion.p
+                              className="text-xl md:text-2xl font-bold leading-tight"
+                              initial={{ opacity: 0, scale: 0.98 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={{ delay: 0.9, duration: 0.5, type: "spring", stiffness: 200 }}
+                              style={{
+                                color: '#06b6d4',
+                                fontWeight: 800,
+                                fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                                textShadow: '0 2px 10px rgba(0, 0, 0, 0.5), 0 0 35px rgba(6, 182, 212, 1), 0 0 60px rgba(6, 182, 212, 0.9), 0 0 80px rgba(6, 182, 212, 0.6)',
+                                letterSpacing: '0.01em',
+                              }}
+                            >
+                              Use both together to guide the beam to the target.
+                            </motion.p>
+                          </div>
+                      </motion.div>
+                      </div>
+                    )}
+                    {currentStep !== 1 && currentStep !== 2 && currentStep !== 6 && currentStep !== 7 && getStepText().luminaMessage && (
+                      <LuminaBubble key={`step-${currentStep}-message`} message={getStepText().luminaMessage} />
                     )}
                     {currentStep === 8 ? (
                       <motion.div
                         initial={{ opacity: 0, scale: 0.9, y: 20 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         transition={{ delay: 0.3, type: 'spring', stiffness: 150 }}
-                        className="w-full max-w-4xl"
+                        className="w-full max-w-5xl"
                       >
-                        <LuminaBubble message={getStepText().luminaMessage} />
-                        {/* Reflection vs Refraction Comparison */}
+                        {/* Main Snell's Law Concept Box */}
                         <motion.div
                           initial={{ opacity: 0, y: 20 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: 0.8 }}
-                          className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4"
+                          transition={{ delay: 0.5 }}
+                          className="relative bg-gradient-to-br from-slate-900/98 via-slate-800/98 to-slate-900/98 backdrop-blur-xl border-2 border-cyan-400/90 rounded-2xl px-12 py-10 mb-6 overflow-hidden"
+                          style={{
+                            boxShadow: `
+                              0 20px 60px rgba(0, 0, 0, 0.7),
+                              0 0 0 1px rgba(34, 211, 238, 0.5),
+                              inset 0 1px 0 rgba(255, 255, 255, 0.15),
+                              0 0 80px rgba(34, 211, 238, 0.4),
+                              inset 0 0 60px rgba(34, 211, 238, 0.08),
+                              0 4px 20px rgba(0, 0, 0, 0.3)
+                            `,
+                          }}
                         >
-                          {/* Reflection */}
+                          {/* Animated gradient overlay */}
+                          <motion.div
+                            className="absolute inset-0 pointer-events-none opacity-40"
+                            style={{
+                              background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.15) 0%, rgba(168, 85, 247, 0.15) 50%, rgba(34, 211, 238, 0.15) 100%)',
+                              backgroundSize: '200% 200%',
+                            }}
+                            animate={{
+                              backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                            }}
+                            transition={{
+                              duration: 8,
+                              repeat: Infinity,
+                              ease: 'linear',
+                            }}
+                          />
+                          {/* Enhanced corner glows */}
+                          <div className="absolute top-0 left-0 w-40 h-40 bg-cyan-500/25 rounded-full blur-3xl" />
+                          <div className="absolute bottom-0 right-0 w-40 h-40 bg-blue-500/25 rounded-full blur-3xl" />
+                          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-cyan-400/10 rounded-full blur-3xl" />
+                          {/* Top and bottom accent lines */}
+                          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent" />
+                          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent" />
+                          <div className="relative z-10">
+                            <motion.h3
+                              initial={{ opacity: 0, scale: 0.95 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={{ delay: 0.7 }}
+                              className="text-cyan-300 text-2xl md:text-3xl font-bold mb-6 text-center"
+                              style={{
+                                textShadow: '0 0 30px rgba(34, 211, 238, 1), 0 0 60px rgba(34, 211, 238, 0.6), 0 2px 10px rgba(0, 0, 0, 0.5)',
+                                letterSpacing: '0.5px',
+                              }}
+                            >
+                              Snell's Law (Conceptually)
+                            </motion.h3>
+                            <motion.div
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: 0.9 }}
+                              className="space-y-5"
+                            >
+                              <p className="text-xl md:text-2xl font-bold text-cyan-50 leading-relaxed"
+                                style={{
+                                  textShadow: '0 0 30px rgba(34, 211, 238, 0.6), 0 2px 12px rgba(0, 0, 0, 0.6), 0 0 50px rgba(34, 211, 238, 0.3)',
+                                  letterSpacing: '0.3px',
+                                }}
+                              >
+                                Light does not bend randomly.
+                              </p>
+                              <div>
+                                <p className="text-lg md:text-xl font-semibold text-slate-100 mb-5"
+                                  style={{
+                                    textShadow: '0 2px 10px rgba(0, 0, 0, 0.5)',
+                                  }}
+                                >
+                                  The bending depends on:
+                                </p>
+                                <ul className="space-y-4 list-none mt-3 ml-0">
+                                  <li className="text-lg md:text-xl font-bold leading-relaxed flex items-start">
+                                    <span className="text-cyan-400 font-bold text-xl md:text-2xl mr-4 mt-0.5 flex-shrink-0" style={{ textShadow: '0 0 25px rgba(34, 211, 238, 1), 0 0 50px rgba(34, 211, 238, 0.6)' }}>•</span>
+                                    <span 
+                                      className="flex-1 text-yellow-300"
+                                      style={{
+                                        textShadow: '0 0 20px rgba(253, 224, 71, 0.8), 0 2px 8px rgba(0, 0, 0, 0.5), 0 0 40px rgba(253, 224, 71, 0.4)',
+                                        letterSpacing: '0.2px',
+                                      }}
+                                    >
+                                      the angle at which light enters
+                                    </span>
+                                  </li>
+                                  <li className="text-lg md:text-xl font-bold leading-relaxed flex items-start">
+                                    <span className="text-cyan-400 font-bold text-xl md:text-2xl mr-4 mt-0.5 flex-shrink-0" style={{ textShadow: '0 0 25px rgba(34, 211, 238, 1), 0 0 50px rgba(34, 211, 238, 0.6)' }}>•</span>
+                                    <span 
+                                      className="flex-1 text-yellow-300"
+                                      style={{
+                                        textShadow: '0 0 20px rgba(253, 224, 71, 0.8), 0 2px 8px rgba(0, 0, 0, 0.5), 0 0 40px rgba(253, 224, 71, 0.4)',
+                                        letterSpacing: '0.2px',
+                                      }}
+                                    >
+                                      the material it enters
+                                    </span>
+                                  </li>
+                                </ul>
+                              </div>
+                              <p className="text-xl md:text-2xl font-bold text-cyan-100 leading-relaxed pt-2"
+                                style={{
+                                  textShadow: '0 0 35px rgba(34, 211, 238, 0.7), 0 2px 14px rgba(0, 0, 0, 0.6), 0 0 60px rgba(34, 211, 238, 0.4)',
+                                  letterSpacing: '0.3px',
+                                }}
+                              >
+                                Once these are fixed, the path of light is fixed.
+                              </p>
+                              <motion.p
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                transition={{ delay: 1.3 }}
+                                className="text-cyan-200 text-base md:text-lg font-semibold text-center mt-4 pt-4 border-t border-cyan-500/30"
+                                style={{
+                                  textShadow: '0 0 15px rgba(34, 211, 238, 0.5)',
+                                }}
+                              >
+                                Same angle + same material = same bending. Always.
+                              </motion.p>
+                            </motion.div>
+                          </div>
+                        </motion.div>
+
+                        {/* Visual Demonstration Boxes */}
+                        <motion.div
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: 1.5 }}
+                          className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6"
+                        >
+                          {/* Same Angle, Different Materials */}
                           <motion.div
                             initial={{ opacity: 0, x: -20 }}
                             animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 1 }}
-                            className="bg-gradient-to-br from-purple-900/40 to-purple-800/30 backdrop-blur-md border-2 border-purple-400/60 rounded-xl p-6"
+                            transition={{ delay: 1.7 }}
+                            className="bg-gradient-to-br from-cyan-900/40 to-cyan-800/30 backdrop-blur-md border-2 border-cyan-400/60 rounded-lg p-5"
                           >
-                            <div className="flex items-center gap-3 mb-3">
-                              <div className="w-12 h-12 rounded-full bg-purple-400/20 flex items-center justify-center">
-                                <span className="text-2xl">↩️</span>
+                            <div className="flex items-center gap-2 mb-3">
+                              <div className="w-9 h-9 rounded-full bg-cyan-400/20 flex items-center justify-center">
+                                <span className="text-lg">🔬</span>
                               </div>
-                              <h4 className="text-purple-300 font-bold text-lg">Reflection</h4>
+                              <h4 className="text-cyan-300 font-bold text-sm md:text-base">Same Angle, Different Materials</h4>
                             </div>
-                            <p className="text-purple-100 text-sm">Bounces light back</p>
-                            <div className="mt-4 flex justify-center">
-                              <svg width="120" height="80" className="opacity-80">
+                            <div className="mt-3 flex flex-col items-center">
+                              <svg width="200" height="140" className="opacity-90 mb-3">
                                 <defs>
-                                  <marker id="arrowhead-purple" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
-                                    <polygon points="0 0, 8 3, 0 6" fill="#a78bfa" />
+                                  <marker id="arrowhead-demo1" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                                    <polygon points="0 0, 8 3, 0 6" fill="#46D6FF" />
+                                  </marker>
+                                  <marker id="arrowhead-demo1-yellow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                                    <polygon points="0 0, 8 3, 0 6" fill="#fbbf24" />
                                   </marker>
                                 </defs>
-                                <line x1="20" y1="40" x2="60" y2="40" stroke="#fbbf24" strokeWidth="3" markerEnd="url(#arrowhead-yellow)" />
-                                <line x1="60" y1="40" x2="100" y2="20" stroke="#a78bfa" strokeWidth="3" markerEnd="url(#arrowhead-purple)" />
-                                <line x1="60" y1="0" x2="60" y2="80" stroke="#ffffff" strokeWidth="2" strokeDasharray="4 4" opacity="0.5" />
-                                <circle cx="60" cy="40" r="4" fill="#a78bfa" />
+                                {/* Normal line */}
+                                <line x1="100" y1="0" x2="100" y2="140" stroke="#ffffff" strokeWidth="2" strokeDasharray="4 4" opacity="0.4" />
+                                {/* Incident beam (same angle) */}
+                                <line x1="30" y1="50" x2="100" y2="70" stroke="#fbbf24" strokeWidth="3" markerEnd="url(#arrowhead-demo1-yellow)" />
+                                {/* Refracted beam 1 (Air - slight bend) */}
+                                <line x1="100" y1="70" x2="170" y2="80" stroke="#46D6FF" strokeWidth="2.5" opacity="0.8" markerEnd="url(#arrowhead-demo1)" />
+                                {/* Refracted beam 2 (Glass - stronger bend) */}
+                                <line x1="100" y1="70" x2="170" y2="105" stroke="#46D6FF" strokeWidth="3" markerEnd="url(#arrowhead-demo1)" />
+                                <circle cx="100" cy="70" r="4" fill="#46D6FF" />
+                                <text x="5" y="45" fill="#fbbf24" fontSize="12" fontWeight="bold">Same angle</text>
+                                <text x="105" y="85" fill="#46D6FF" fontSize="11" fontWeight="bold">Air</text>
+                                <text x="105" y="110" fill="#46D6FF" fontSize="11" fontWeight="bold">Glass</text>
                               </svg>
+                              <p className="text-cyan-200 text-xs md:text-sm font-semibold text-center bg-cyan-500/10 px-4 py-2 rounded-lg border border-cyan-400/30">
+                                Same angle. Different material. Different bending.
+                              </p>
                             </div>
                           </motion.div>
-                          {/* Refraction */}
+
+                          {/* Same Material, Different Angles */}
                           <motion.div
                             initial={{ opacity: 0, x: 20 }}
                             animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 1.2 }}
-                            className="bg-gradient-to-br from-cyan-900/40 to-cyan-800/30 backdrop-blur-md border-2 border-cyan-400/60 rounded-xl p-6"
+                            transition={{ delay: 1.9 }}
+                            className="bg-gradient-to-br from-cyan-900/40 to-cyan-800/30 backdrop-blur-md border-2 border-cyan-400/60 rounded-lg p-5"
                           >
-                            <div className="flex items-center gap-3 mb-3">
-                              <div className="w-12 h-12 rounded-full bg-cyan-400/20 flex items-center justify-center">
-                                <span className="text-2xl">↪️</span>
+                            <div className="flex items-center gap-2 mb-3">
+                              <div className="w-9 h-9 rounded-full bg-cyan-400/20 flex items-center justify-center">
+                                <span className="text-lg">📐</span>
                               </div>
-                              <h4 className="text-cyan-300 font-bold text-lg">Refraction</h4>
+                              <h4 className="text-cyan-300 font-bold text-sm md:text-base">Same Material, Different Angles</h4>
                             </div>
-                            <p className="text-cyan-100 text-sm">Bends light forward into a new material</p>
-                            <div className="mt-4 flex justify-center">
-                              <svg width="120" height="80" className="opacity-80">
+                            <div className="mt-3 flex flex-col items-center">
+                              <svg width="200" height="140" className="opacity-90 mb-3">
                                 <defs>
-                                  <marker id="arrowhead-cyan-inline" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                                  <marker id="arrowhead-demo2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
                                     <polygon points="0 0, 8 3, 0 6" fill="#46D6FF" />
                                   </marker>
+                                  <marker id="arrowhead-demo2-yellow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                                    <polygon points="0 0, 8 3, 0 6" fill="#fbbf24" />
+                                  </marker>
                                 </defs>
-                                <line x1="20" y1="20" x2="60" y2="40" stroke="#fbbf24" strokeWidth="3" markerEnd="url(#arrowhead-yellow)" />
-                                <line x1="60" y1="40" x2="100" y2="60" stroke="#46D6FF" strokeWidth="3" markerEnd="url(#arrowhead-cyan-inline)" />
-                                <line x1="60" y1="0" x2="60" y2="80" stroke="#ffffff" strokeWidth="2" strokeDasharray="4 4" opacity="0.5" />
-                                <circle cx="60" cy="40" r="4" fill="#46D6FF" />
+                                {/* Normal line */}
+                                <line x1="100" y1="0" x2="100" y2="140" stroke="#ffffff" strokeWidth="2" strokeDasharray="4 4" opacity="0.4" />
+                                {/* Incident beam 1 (smaller angle - gentle direction change) */}
+                                <line x1="50" y1="60" x2="100" y2="70" stroke="#fbbf24" strokeWidth="2.5" opacity="0.8" markerEnd="url(#arrowhead-demo2-yellow)" />
+                                {/* Incident beam 2 (larger angle - stronger direction change) */}
+                                <line x1="30" y1="40" x2="100" y2="70" stroke="#fbbf24" strokeWidth="3" markerEnd="url(#arrowhead-demo2-yellow)" />
+                                {/* Refracted beam 1 (smaller angle → gentle direction change) */}
+                                <line x1="100" y1="70" x2="170" y2="80" stroke="#46D6FF" strokeWidth="2.5" opacity="0.8" markerEnd="url(#arrowhead-demo2)" />
+                                {/* Refracted beam 2 (larger angle → stronger direction change) */}
+                                <line x1="100" y1="70" x2="170" y2="105" stroke="#46D6FF" strokeWidth="3" markerEnd="url(#arrowhead-demo2)" />
+                                <circle cx="100" cy="70" r="4" fill="#46D6FF" />
+                                <text x="5" y="55" fill="#fbbf24" fontSize="11" fontWeight="bold">Small angle</text>
+                                <text x="5" y="35" fill="#fbbf24" fontSize="11" fontWeight="bold">Large angle</text>
+                                <text x="105" y="85" fill="#46D6FF" fontSize="11" fontWeight="bold">Gentle</text>
+                                <text x="105" y="110" fill="#46D6FF" fontSize="11" fontWeight="bold">Stronger</text>
                               </svg>
+                              <p className="text-cyan-200 text-xs md:text-sm font-semibold text-center bg-cyan-500/10 px-4 py-2 rounded-lg border border-cyan-400/30">
+                                Same material. Different angle. Different direction.
+                              </p>
                             </div>
                           </motion.div>
+                        </motion.div>
+
+                        {/* Micro "Aha" Callout */}
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.95 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ delay: 2.1 }}
+                          className="mt-4 flex justify-center"
+                        >
+                          <div className="bg-gradient-to-r from-cyan-500/20 via-blue-500/20 to-purple-500/20 backdrop-blur-md border-2 border-cyan-400/60 rounded-lg px-5 py-3 max-w-2xl"
+                            style={{
+                              boxShadow: '0 0 30px rgba(34, 211, 238, 0.4), inset 0 0 20px rgba(34, 211, 238, 0.1)',
+                            }}
+                          >
+                            <p className="text-cyan-200 text-sm md:text-base font-semibold text-center leading-relaxed"
+                              style={{
+                                textShadow: '0 0 10px rgba(34, 211, 238, 0.5)',
+                              }}
+                            >
+                              💡 Once angle and material are fixed, the path of light is fixed too.
+                            </p>
+                          </div>
                         </motion.div>
                       </motion.div>
                     ) : (
                       <>
+                        {/* Don't render LuminaBubble here for step 5 and step 7 - step 5 is already rendered above, step 7 has no text box */}
+                        {currentStep !== 5 && currentStep !== 7 && getStepText().luminaMessage && (
                         <LuminaBubble message={getStepText().luminaMessage} />
+                        )}
                         {currentStep === 6 && (() => {
                           const stepText = getStepText();
                           return stepText.clearAllMessage ? (
@@ -3205,9 +3793,9 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
             )}
 
             {/* Main Game Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 md:gap-3 flex-1">
-              {/* Left Toolbar - Tools Panel (Steps 3+) */}
-              {(currentStep >= 3) && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 md:gap-3 flex-1 relative">
+              {/* Left Toolbar - Tools Panel (Steps 3-7, hidden for Step 8 - non-interactive) */}
+              {(currentStep >= 3 && currentStep !== 8) && (
                 <motion.div 
                   className={`lg:col-span-2 relative ${currentStep === 3 || currentStep === 4 || currentStep === 5 ? 'space-y-2' : 'space-y-4'}`}
                   initial={{ opacity: 0, x: -50 }}
@@ -3342,11 +3930,12 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                       <span 
                         className="text-xs font-bold"
                         style={{
-                          background: currentStep === 3
-                            ? 'linear-gradient(135deg, #67e8f9, #a78bfa)'
-                            : 'linear-gradient(135deg, #60a5fa, #46d6ff)',
-                          WebkitBackgroundClip: 'text',
-                          WebkitTextFillColor: 'transparent',
+                          color: currentStep === 3
+                            ? '#67e8f9'
+                            : '#60a5fa',
+                          textShadow: currentStep === 3
+                            ? '0 0 10px rgba(103, 232, 249, 0.8)'
+                            : '0 0 8px rgba(96, 165, 250, 0.6)',
                         }}
                       >
                         Tools
@@ -3407,16 +3996,105 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                     </div>
                   </Card>
 
-                  {/* Angle Control */}
-                  {(currentStep >= 5 && boundaryPlaced && selectedBoundaryId) && (
-                    <Card className="bg-slate-900/90 backdrop-blur-sm border-2 p-4" style={{ borderColor: '#46d6ff40' }}>
-                      <motion.h4 className="text-cyan-300 font-bold mb-3 flex items-center gap-2">
-                        <RotateCw className="w-5 h-5" />
-                        Angle Control
+                  {/* Angle Control - For Step 6 and 7, use element angle */}
+                  {((currentStep >= 5 && boundaryPlaced && selectedBoundaryId) || ((currentStep === 6 || currentStep === 7) && elements.length > 0 && selectedElementId)) && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.2 }}
+                    >
+                      <Card 
+                        className="bg-slate-900/90 backdrop-blur-sm border-2" 
+                        style={{ 
+                          borderColor: (currentStep === 6 || currentStep === 7) ? '#22d3ee' : '#46d6ff40',
+                          borderWidth: (currentStep === 6 || currentStep === 7) ? '3px' : '2px',
+                          padding: (currentStep === 6 || currentStep === 7) ? '0.5rem 0.75rem' : '1rem',
+                          boxShadow: (currentStep === 6 || currentStep === 7)
+                            ? '0 0 30px rgba(34, 211, 238, 0.6), inset 0 0 20px rgba(34, 211, 238, 0.1)' 
+                            : 'none',
+                        }}
+                      >
+                        <div>
+                          <motion.h4 className="text-cyan-300 font-bold mb-1 flex items-center gap-2" style={{ fontSize: (currentStep === 6 || currentStep === 7) ? '0.75rem' : undefined }}>
+                            <motion.div
+                              animate={{
+                                rotate: [0, 360],
+                              }}
+                              transition={{
+                                duration: 3,
+                                repeat: Infinity,
+                                ease: 'linear',
+                              }}
+                            >
+                        <RotateCw className={currentStep === 7 ? "w-4 h-4" : "w-5 h-5"} />
+                            </motion.div>
+                            Angle Control (from Normal)
+                            {currentStep === 6 && (
+                              <motion.span
+                                className="text-[10px] bg-cyan-500/20 px-1.5 py-0.5 rounded-full border border-cyan-400/50 ml-2"
+                                animate={{
+                                  opacity: [0.7, 1, 0.7],
+                                }}
+                                transition={{
+                                  duration: 1.5,
+                                  repeat: Infinity,
+                                }}
+                              >
+                                Try it!
+                              </motion.span>
+                            )}
+                            {currentStep === 7 && (
+                              <motion.span
+                                className="text-[10px] bg-cyan-500/20 px-1.5 py-0.5 rounded-full border border-cyan-400/50 ml-2"
+                                animate={{
+                                  opacity: [0.7, 1, 0.7],
+                                }}
+                                transition={{
+                                  duration: 1.5,
+                                  repeat: Infinity,
+                                }}
+                              >
+                                Aim at target!
+                              </motion.span>
+                            )}
                       </motion.h4>
+                          <div className={(currentStep === 6 || currentStep === 7) ? "-mt-0.5" : "-mt-2"}>
                       <AngleMeter
-                        angle={boundaryAngle}
+                              angle={(currentStep === 6 || currentStep === 7) && selectedElementId 
+                                ? elements.find(el => el.id === selectedElementId)?.angle || 0
+                                : boundaryAngle}
                         onChange={(newAngle) => {
+                                if ((currentStep === 6 || currentStep === 7) && selectedElementId) {
+                                  // Update element angle in Step 6 or 7 (Step 8 is locked)
+                                  handleUpdateElement(selectedElementId, { angle: newAngle });
+                                  // Recalculate beam
+                                  if (lightSource) {
+                                    const updatedElements = elements.map(el => 
+                                      el.id === selectedElementId ? { ...el, angle: newAngle } : el
+                                    );
+                                    const result = simulateLightPath(
+                                      lightSource,
+                                      { x: 1, y: 0 },
+                                      updatedElements,
+                                      target, // Use target for Step 6, 7, 8 (Step 8 hides it visually but uses same calculation)
+                                      15,
+                                      CANVAS_WIDTH,
+                                      CANVAS_HEIGHT - 200, // Same height for Steps 6, 7, 8
+                                      3
+                                    );
+                                    setPredictBeamResult(result);
+                                    setBeamProgress(1);
+                                  }
+                                  if (currentStep === 6) {
+                                    setAngleInteracted(true);
+                                    setCanProceed(true);
+                                  }
+                                  // For Step 7, track angle adjustment
+                                  if (currentStep === 7) {
+                                    setAngleAdjusted(true);
+                                  }
+                                  // For Step 7, hit detection will set canProceed only if both are adjusted
+                                } else {
                           setBoundaryAngle(newAngle);
                           if (currentStep === 5 || currentStep === 7) {
                             setBeamProgress(1);
@@ -3424,20 +4102,57 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                               setTimeout(() => {
                                 animateBeamProgress(1500);
                               }, 100);
+                                    }
                             }
                           }
                           if (!isSoundMuted() && Math.random() > 0.7) {
                             playMirrorClick();
                           }
                         }}
-                        color="#46d6ff"
-                        selectedElement={selectedBoundaryId}
+                              color="#22d3ee"
+                              selectedElement={(currentStep === 6 || currentStep === 7) ? selectedElementId : selectedBoundaryId}
+                              compact={true}
                       />
+                          </div>
+                        </div>
                     </Card>
+                    </motion.div>
+                  )}
+                  
+                  {/* Step 6: Arrow pointing to Angle Control - positioned completely outside left sidebar */}
+                  {currentStep === 6 && (
+                    <motion.div
+                      className="absolute pointer-events-none z-30"
+                      style={{
+                        right: '-80px',
+                        top: '280px',
+                      }}
+                      initial={{ opacity: 0, x: 30 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.5 }}
+                    >
+                      <motion.div
+                        animate={{
+                          x: [-10, 0, -10],
+                          opacity: [0.6, 1, 0.6],
+                        }}
+                        transition={{
+                          duration: 1.5,
+                          repeat: Infinity,
+                        }}
+                        className="text-cyan-400 text-5xl font-bold"
+                        style={{
+                          filter: 'drop-shadow(0 0 20px #22d3ee)',
+                        }}
+                      >
+                        ←
+                      </motion.div>
+                    </motion.div>
                   )}
 
-                  {/* Refractive Index Slider (Step 5+) */}
-                  {(currentStep >= 5 && boundaryPlaced) && (
+                  {/* Refractive Index Slider - DISABLED for Step 8 (locked scene) */}
+                  {/* Step 8 is non-interactive, so we hide this control */}
+                  {false && (currentStep >= 8 && boundaryPlaced) && (
                     <Card className="bg-slate-900/90 backdrop-blur-sm border-2 p-4" style={{ borderColor: '#46d6ff40' }}>
                       <motion.h4 className="text-cyan-300 font-bold mb-3 flex items-center gap-2">
                         <TrendingUp className="w-5 h-5" />
@@ -3448,6 +4163,10 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                           value={[n2]}
                           onValueChange={(value) => {
                             setN2(value[0]);
+                            // Track refractive index adjustment for Step 7
+                            if (currentStep === 7) {
+                              setRefractiveIndexAdjusted(true);
+                            }
                             if (currentStep === 5 || currentStep === 7) {
                               setBeamProgress(1);
                               if (currentStep === 7) {
@@ -3476,7 +4195,8 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                 </motion.div>
               )}
 
-              {/* Center Canvas Area */}
+              {/* Center Canvas Area - Hidden for Step 8 */}
+              {currentStep !== 8 && (
               <motion.div 
                 className={currentStep >= 3 ? "lg:col-span-7" : "lg:col-span-12"}
                 initial={{ opacity: 0, scale: 0.9 }}
@@ -3486,20 +4206,50 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                 {/* Use SimulationCanvas exactly like the game for Step 4+ */}
                 {currentStep >= 4 ? (
                 <div 
-                  className={`relative rounded-xl border backdrop-blur-xl overflow-hidden ${currentStep === 4 || currentStep === 5 ? 'p-2 md:p-3' : 'p-3 md:p-4'}`}
+                  className={`relative rounded-xl border backdrop-blur-xl overflow-hidden ${currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7 ? '' : 'p-3 md:p-4'}`}
                   style={{ 
                     width: '100%',
-                      height: currentStep === 4 ? CANVAS_HEIGHT - 200 : currentStep === 5 ? CANVAS_HEIGHT - 40 : CANVAS_HEIGHT,
-                    backgroundColor: 'rgba(15, 23, 42, 0.4)',
-                      borderColor: currentStep === 4 ? 'rgba(34, 211, 238, 0.6)' : currentStep === 5 ? 'rgba(34, 211, 238, 0.7)' : 'rgba(34, 211, 238, 0.8)',
-                      borderWidth: '3px',
+                      height: (currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7) ? CANVAS_HEIGHT - 200 : CANVAS_HEIGHT,
+                    backgroundColor: (currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7) ? 'transparent' : 'rgba(15, 23, 42, 0.4)',
+                      borderColor: currentStep === 4 ? 'rgba(34, 211, 238, 0.6)' : currentStep === 5 ? 'rgba(168, 85, 247, 0.7)' : (currentStep === 6 || currentStep === 7) ? 'rgba(34, 211, 238, 1)' : 'rgba(34, 211, 238, 0.8)',
+                      borderWidth: (currentStep === 6 || currentStep === 7) ? '4px' : '3px',
                       boxShadow: currentStep === 4
                       ? '0 0 50px rgba(34, 211, 238, 0.6), 0 0 100px rgba(168, 85, 247, 0.4), inset 0 0 60px rgba(34, 211, 238, 0.1)'
                       : currentStep === 5
-                      ? '0 0 45px rgba(34, 211, 238, 0.7), 0 0 90px rgba(168, 85, 247, 0.5), inset 0 0 50px rgba(34, 211, 238, 0.12)'
+                      ? '0 0 50px rgba(168, 85, 247, 0.7), 0 0 100px rgba(244, 114, 182, 0.5), inset 0 0 60px rgba(168, 85, 247, 0.15)'
+                      : (currentStep === 6 || currentStep === 7)
+                      ? '0 0 60px rgba(34, 211, 238, 1), 0 0 120px rgba(139, 92, 246, 0.8), 0 0 180px rgba(34, 211, 238, 0.4), inset 0 0 80px rgba(34, 211, 238, 0.2)'
                         : '0 0 55px rgba(34, 211, 238, 0.8), 0 0 110px rgba(168, 85, 247, 0.6), inset 0 0 70px rgba(34, 211, 238, 0.15)',
+                      padding: (currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7) ? '0' : undefined,
                     }}
                   >
+                    {/* Step 5: Prediction/Observation Prompts */}
+                    {currentStep === 5 && (
+                      <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none">
+                        {showPrediction && (
+                          <motion.div
+                            initial={{ opacity: 0, y: -10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="bg-purple-900/90 backdrop-blur-md border-2 border-purple-400 rounded-lg px-4 py-2 shadow-[0_0_20px_rgba(168,85,247,0.5)]"
+                          >
+                            <p className="text-purple-200 text-sm font-semibold text-center">
+                              <span className="text-purple-300 font-bold">Prediction:</span> If refractive index increases, will the beam bend more or less?
+                            </p>
+                          </motion.div>
+                        )}
+                        {showObservation && (
+                          <motion.div
+                            initial={{ opacity: 0, y: -10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="bg-cyan-900/90 backdrop-blur-md border-2 border-cyan-400 rounded-lg px-4 py-2 shadow-[0_0_20px_rgba(70,214,255,0.5)]"
+                          >
+                            <p className="text-cyan-200 text-sm font-semibold text-center">
+                              <span className="text-cyan-300 font-bold">Observation:</span> Higher refractive index causes stronger bending toward the normal.
+                            </p>
+                          </motion.div>
+                        )}
+                      </div>
+                    )}
                     <SimulationCanvas
                       elements={elements}
                       onAddElement={handleAddElement}
@@ -3508,16 +4258,18 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                       onSelectElement={handleSelectElement}
                       selectedElementId={selectedElementId}
                       lightSource={lightSource}
-                      target={currentStep === 4 ? { x: -1000, y: -1000 } : target}
+                      target={(currentStep === 4 || currentStep === 5 || currentStep === 6) ? { x: -1000, y: -1000 } : (currentStep === 7 ? target : target)}
                       isSimulating={false}
                       step="predict"
                       beamColor="#46D6FF"
                       simulationSpeed={1}
-                      levelId={currentStep === 4 ? undefined : 3}
+                      levelId={(currentStep === 4 || currentStep === 5) ? undefined : 3}
+                      hideHints={currentStep === 4 || currentStep === 6}
+                      targetHit={currentStep === 7 ? targetHit : undefined}
                     />
                     
-                    {/* Tutorial-only: Beam rendering for Step 4 */}
-                    {currentStep === 4 && predictBeamResult && (
+                    {/* Tutorial-only: Beam rendering for Step 4, 5, 6, and 7 */}
+                    {(currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7) && predictBeamResult && predictBeamResult.segments.length > 0 && (
                       <svg className="absolute inset-0 pointer-events-none" style={{ width: '100%', height: '100%', zIndex: 6 }}>
                         <defs>
                           <filter id="tutorialBeamGlow">
@@ -3537,9 +4289,14 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                           </filter>
                         </defs>
                         {predictBeamResult.segments.map((segment, idx) => {
+                          // Ensure first segment starts from light source
+                          const segmentStart = idx === 0 
+                            ? { x: lightSource.x, y: lightSource.y }
+                            : segment.start;
+                          
                           const eventAtStart = predictBeamResult.events.find((e) => 
-                            Math.abs(e.position.x - segment.start.x) < 15 &&
-                            Math.abs(e.position.y - segment.start.y) < 15
+                            Math.abs(e.position.x - segmentStart.x) < 15 &&
+                            Math.abs(e.position.y - segmentStart.y) < 15
                           );
                           const isRefracted = eventAtStart?.type === 'refraction';
                           
@@ -3547,8 +4304,8 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                             <g key={idx}>
                               {/* Glow layer */}
                               <line
-                                x1={segment.start.x}
-                                y1={segment.start.y}
+                                x1={segmentStart.x}
+                                y1={segmentStart.y}
                                 x2={segment.end.x}
                                 y2={segment.end.y}
                                 stroke="#46D6FF"
@@ -3561,61 +4318,302 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                               />
                               {/* Main beam */}
                               <line
-                                x1={segment.start.x}
-                                y1={segment.start.y}
+                                x1={segmentStart.x}
+                                y1={segmentStart.y}
                                 x2={segment.end.x}
                                 y2={segment.end.y}
-                                stroke="#46D6FF"
-                                strokeWidth={isRefracted ? 4 : 3}
+                                stroke={currentStep === 6 && isRefracted ? "#22d3ee" : "#46D6FF"}
+                                strokeWidth={isRefracted ? (currentStep === 6 ? 5 : 4) : 3}
                                 strokeLinecap="round"
-                                opacity={0.95}
+                                opacity={currentStep === 6 ? 1 : 0.95}
+                                style={currentStep === 6 && isRefracted ? {
+                                  filter: 'drop-shadow(0 0 8px rgba(34, 211, 238, 0.9)) drop-shadow(0 0 16px rgba(34, 211, 238, 0.6))',
+                                } : {}}
                               />
+                              {/* Step 5: Micro-label near refracted ray showing bend strength */}
+                              {currentStep === 5 && isRefracted && idx > 0 && (() => {
+                                // Find the refraction event to get the hit point
+                                const refractionEvent = predictBeamResult.events.find(e => e.type === 'refraction');
+                                if (!refractionEvent) return null;
+                                
+                                // Fixed position relative to the refraction point, not the segment end
+                                // This ensures consistent positioning regardless of refractive index
+                                const labelText = n2 < 1.3 ? 'Low n → small bend' : n2 < 1.7 ? 'Medium n → moderate bend' : 'High n → strong bend';
+                                const fixedX = refractionEvent.position.x + 80; // Fixed offset from refraction point
+                                const fixedY = refractionEvent.position.y + 30; // Fixed vertical offset
+                                
+                                return (
+                                  <g>
+                                    <text
+                                      x={fixedX}
+                                      y={fixedY}
+                                      fill="#a78bfa"
+                                      fontSize="12"
+                                      fontWeight="bold"
+                                      textAnchor="start"
+                                      style={{
+                                        filter: 'drop-shadow(0 0 10px rgba(168, 85, 247, 0.9)) drop-shadow(0 0 20px rgba(168, 85, 247, 0.6))',
+                                      }}
+                                    >
+                                      {labelText}
+                                    </text>
+                                  </g>
+                                );
+                              })()}
                             </g>
                           );
                         })}
+                        {/* Step 5, 6, 7: Normal line at lens boundary - Visual anchor */}
+                        {((currentStep >= 5 && currentStep <= 7)) && predictBeamResult.events.length > 0 && (() => {
+                          const refractionEvent = predictBeamResult.events.find(e => e.type === 'refraction');
+                          if (!refractionEvent || !refractionEvent.normal) return null;
+                          
+                          const normal = refractionEvent.normal;
+                          const normalLength = 100;
+                          const stepNum: number = currentStep;
+                          const isStep6Or7 = stepNum === 6 || stepNum === 7;
+                          
+                          return (
+                            <g>
+                              <motion.line
+                                x1={refractionEvent.position.x - normal.x * normalLength}
+                                y1={refractionEvent.position.y - normal.y * normalLength}
+                                x2={refractionEvent.position.x + normal.x * normalLength}
+                                y2={refractionEvent.position.y + normal.y * normalLength}
+                                stroke={isStep6Or7 ? "#94a3b8" : "#46D6FF"}
+                                strokeWidth="3"
+                                strokeDasharray="6 4"
+                                opacity={isStep6Or7 ? 0.5 : 0.9}
+                                initial={{ pathLength: 0, opacity: 0 }}
+                    animate={{
+                                  pathLength: 1,
+                                  opacity: isStep6Or7 ? 0.5 : (sliderChanged ? 1 : 0.9),
+                                  strokeWidth: (sliderChanged || isStep6Or7) ? 4 : 3,
+                    }}
+                    transition={{
+                                  duration: sliderChanged ? 0.4 : 0.8,
+                                  repeat: 0, // Don't repeat - just one brief pulse
+                                }}
+                                style={{
+                                  filter: isStep6Or7
+                                    ? 'none'
+                                    : (sliderChanged
+                                      ? 'drop-shadow(0 0 20px rgba(70, 214, 255, 1)) drop-shadow(0 0 40px rgba(70, 214, 255, 0.8))' 
+                                      : 'drop-shadow(0 0 8px rgba(70, 214, 255, 0.8))'),
+                                }}
+                              />
+                              {/* Step 6, 7: Normal label */}
+                              {isStep6Or7 && (
+                                <motion.text
+                                  x={refractionEvent.position.x + normal.x * (normalLength + 20)}
+                                  y={refractionEvent.position.y + normal.y * (normalLength + 20)}
+                                  fill="#46D6FF"
+                                  fontSize="12"
+                                  fontWeight="bold"
+                                  textAnchor="middle"
+                                  dominantBaseline="middle"
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  transition={{ delay: 0.5, duration: 0.4 }}
+                                  style={{
+                                    filter: 'drop-shadow(0 0 8px rgba(70, 214, 255, 0.9)) drop-shadow(0 0 15px rgba(70, 214, 255, 0.7))',
+                                  }}
+                                >
+                                  Normal
+                                  <tspan x={refractionEvent.position.x + normal.x * (normalLength + 20)} dy="14" fontSize="10" opacity={0.8}>
+                                    (reference direction)
+                                  </tspan>
+                                </motion.text>
+                              )}
+                            </g>
+                          );
+                        })()}
+                        {/* Step 6, 7: Incident angle highlighting */}
+                        {(() => {
+                          const stepNum: number = currentStep;
+                          return (stepNum === 6 || stepNum === 7);
+                        })() && predictBeamResult.events.length > 0 && (() => {
+                          const refractionEvent = predictBeamResult.events.find(e => e.type === 'refraction');
+                          if (!refractionEvent || !refractionEvent.normal) return null;
+                          
+                          const normal = refractionEvent.normal;
+                          const hitPoint = refractionEvent.position;
+                          
+                          // Find incident ray direction (from light source to hit point)
+                          const incidentDir = {
+                            x: hitPoint.x - lightSource.x,
+                            y: hitPoint.y - lightSource.y
+                          };
+                          const incidentLength = Math.sqrt(incidentDir.x ** 2 + incidentDir.y ** 2);
+                          const incidentUnit = {
+                            x: incidentDir.x / incidentLength,
+                            y: incidentDir.y / incidentLength
+                          };
+                          
+                          // Calculate incident angle from normal
+                          const dotProduct = incidentUnit.x * normal.x + incidentUnit.y * normal.y;
+                          const incidentAngle = Math.acos(Math.max(-1, Math.min(1, dotProduct)));
+                          
+                          // Draw incident angle arc
+                          const arcRadius = 50;
+                          const normalAngle = Math.atan2(normal.y, normal.x);
+                          const incidentAngleFromNormal = Math.atan2(incidentUnit.y, incidentUnit.x) - normalAngle;
+                          
+                          // Determine which side
+                          const side = incidentAngleFromNormal > 0 ? 1 : -1;
+                          const startAngle = normalAngle;
+                          const endAngle = normalAngle + side * incidentAngle;
+                          
+                          const x1 = hitPoint.x + arcRadius * Math.cos(startAngle);
+                          const y1 = hitPoint.y + arcRadius * Math.sin(startAngle);
+                          const x2 = hitPoint.x + arcRadius * Math.cos(endAngle);
+                          const y2 = hitPoint.y + arcRadius * Math.sin(endAngle);
+                          const largeArc = Math.abs(endAngle - startAngle) > Math.PI ? 1 : 0;
+                          const arcPath = `M ${x1} ${y1} A ${arcRadius} ${arcRadius} 0 ${largeArc} ${side > 0 ? 1 : 0} ${x2} ${y2}`;
+                          
+                          return (
+                            <g>
+                              {/* Incident angle arc - Enhanced for Step 6 */}
+                              <path
+                                d={arcPath}
+                                fill="none"
+                                stroke="#fbbf24"
+                                strokeWidth="4"
+                                opacity={1}
+                                style={{
+                                  filter: 'drop-shadow(0 0 12px rgba(251, 191, 36, 1)) drop-shadow(0 0 24px rgba(251, 191, 36, 0.6))',
+                                }}
+                              />
+                              {/* Angle label - Enhanced styling */}
+                              <text
+                                x={hitPoint.x + (arcRadius + 25) * Math.cos(startAngle + (endAngle - startAngle) / 2)}
+                                y={hitPoint.y + (arcRadius + 25) * Math.sin(startAngle + (endAngle - startAngle) / 2)}
+                                fill="#fbbf24"
+                                fontSize="14"
+                                fontWeight="bold"
+                                textAnchor="middle"
+                                style={{
+                                  filter: 'drop-shadow(0 0 10px rgba(251, 191, 36, 1)) drop-shadow(0 0 20px rgba(251, 191, 36, 0.8))',
+                                  textShadow: '0 0 15px rgba(251, 191, 36, 0.9)',
+                                }}
+                              >
+                                Incident Angle
+                              </text>
+                            </g>
+                          );
+                        })()}
+                        {/* Light Source - Step 4, 5, 6, and 7 */}
+                        {(currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7) && (
+                          <circle
+                            cx={lightSource.x}
+                            cy={lightSource.y}
+                            r="20"
+                            fill="#fbbf24"
+                            style={{
+                              filter: 'drop-shadow(0 0 15px #fbbf24)',
+                            }}
+                          />
+                        )}
                       </svg>
                     )}
                     
-                    {/* Visual hint for Step 4 - Show drop zone */}
-                    {currentStep === 4 && elements.length === 0 && (
+                    {/* Step 7: Success message overlay in grid - Top position */}
+                    {currentStep === 7 && showSuccessFeedback && targetHit && (
                   <motion.div
-                        className="absolute pointer-events-none z-50"
+                        initial={{ opacity: 0, scale: 0.9, y: -10 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.9 }}
+                        transition={{ duration: 0.4, type: "spring", stiffness: 200 }}
+                        className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none z-50"
+                      >
+                        <motion.div
+                          className="relative bg-gradient-to-br from-cyan-900/95 via-blue-900/95 to-cyan-900/95 backdrop-blur-xl rounded-xl px-4 py-3 shadow-xl"
                     style={{
-                          left: BOUNDARY_DROP_ZONE.x - 100,
-                          top: BOUNDARY_DROP_ZONE.y - 50,
-                          width: 200,
-                          height: 100,
+                            border: '2px solid #06b6d4',
+                            boxShadow: '0 0 30px rgba(6, 182, 212, 0.7), 0 0 50px rgba(34, 211, 238, 0.5), inset 0 0 20px rgba(6, 182, 212, 0.15), 0 4px 16px rgba(0, 0, 0, 0.5)',
                     }}
                     animate={{
-                          opacity: [0.3, 0.6, 0.3],
-                          scale: [1, 1.05, 1],
+                            boxShadow: [
+                              '0 0 30px rgba(6, 182, 212, 0.7), 0 0 50px rgba(34, 211, 238, 0.5), inset 0 0 20px rgba(6, 182, 212, 0.15), 0 4px 16px rgba(0, 0, 0, 0.5)',
+                              '0 0 45px rgba(6, 182, 212, 0.9), 0 0 70px rgba(34, 211, 238, 0.7), inset 0 0 30px rgba(6, 182, 212, 0.2), 0 4px 16px rgba(0, 0, 0, 0.5)',
+                              '0 0 30px rgba(6, 182, 212, 0.7), 0 0 50px rgba(34, 211, 238, 0.5), inset 0 0 20px rgba(6, 182, 212, 0.15), 0 4px 16px rgba(0, 0, 0, 0.5)',
+                            ],
                     }}
                     transition={{
-                          duration: 2,
+                            duration: 3,
                       repeat: Infinity,
-                        }}
-                      >
-                        <div className="w-full h-full border-2 border-dashed border-purple-400 rounded-lg bg-purple-900/20 flex items-center justify-center">
-                          <p className="text-purple-300 font-bold text-sm" style={{ textShadow: '0 0 10px rgba(168, 85, 247, 0.8)' }}>
-                            Drop lens here
-                          </p>
+                            ease: 'easeInOut',
+                          }}
+                        >
+                          {/* Subtle gradient overlay */}
+                          <motion.div
+                            className="absolute inset-0 pointer-events-none rounded-xl"
+                            style={{
+                              background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(34, 211, 238, 0.1), rgba(6, 182, 212, 0.15))',
+                              backgroundSize: '200% 200%',
+                            }}
+                            animate={{
+                              backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
+                            }}
+                            transition={{
+                              duration: 6,
+                              repeat: Infinity,
+                              ease: 'linear',
+                            }}
+                          />
+                          {/* Small corner accents */}
+                          <div className="absolute top-0 left-0 w-16 h-16 bg-cyan-500/20 rounded-full blur-2xl" />
+                          <div className="absolute bottom-0 right-0 w-16 h-16 bg-blue-500/20 rounded-full blur-2xl" />
+                          {/* Top accent line */}
+                          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent rounded-t-xl" />
+                          
+                          <div className="relative z-10 flex items-center gap-2">
+                            <motion.span
+                              animate={{ 
+                                rotate: [0, 10, -10, 0],
+                                scale: [1, 1.2, 1],
+                              }}
+                              transition={{ 
+                                duration: 0.8,
+                                repeat: Infinity,
+                                ease: 'easeInOut',
+                              }}
+                              className="text-2xl"
+                            >
+                              🎯
+                            </motion.span>
+                            <motion.p
+                              className="text-cyan-200 text-sm md:text-base font-bold leading-tight"
+                              initial={{ opacity: 0, x: -10 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: 0.1 }}
+                              style={{
+                                color: '#67e8f9',
+                                textShadow: '0 2px 8px rgba(0, 0, 0, 0.5), 0 0 20px rgba(6, 182, 212, 0.8), 0 0 35px rgba(34, 211, 238, 0.6)',
+                              }}
+                            >
+                              🎯 Perfect aim! You balanced angle and refractive index.
+                            </motion.p>
                         </div>
+                        </motion.div>
                       </motion.div>
                     )}
+                    
                   </div>
                 ) : (
                   <div 
                     ref={canvasRef}
-                    className={`relative rounded-xl border backdrop-blur-xl overflow-hidden ${currentStep === 3 ? 'p-3 md:p-4' : 'p-3 md:p-4'}`}
+                    className={`relative rounded-xl border backdrop-blur-xl overflow-hidden ${currentStep === 3 ? '' : 'p-3 md:p-4'}`}
                     style={{ 
                       width: '100%',
                       height: currentStep === 3 ? CANVAS_HEIGHT - 150 : CANVAS_HEIGHT,
-                      backgroundColor: 'rgba(15, 23, 42, 0.4)',
+                      backgroundColor: currentStep === 3 ? 'transparent' : 'rgba(15, 23, 42, 0.4)',
                       borderColor: currentStep === 3 ? 'rgba(103, 232, 249, 0.9)' : 'rgba(34, 211, 238, 0.3)',
                       borderWidth: currentStep === 3 ? '3px' : '1px',
                       boxShadow: currentStep === 3
                         ? '0 0 60px rgba(103, 232, 249, 0.7), 0 0 120px rgba(168, 85, 247, 0.5), inset 0 0 80px rgba(34, 211, 238, 0.15)'
                         : '0 0 40px rgba(56,189,248,0.35)',
+                      padding: currentStep === 3 ? '0' : undefined,
                     }}
                   >
                     {/* Grid Canvas */}
@@ -3631,6 +4629,8 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                     />
                   </div>
                 )}
+                  {/* Don't render RefractionScene for Step 3 - only grid should be visible */}
+                  {currentStep !== 3 && (
                   <RefractionScene
                     step={currentStep}
                     beamProgress={beamProgress}
@@ -3646,12 +4646,14 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                     n1={n1}
                     n2={n2}
                   />
+                  )}
                     </div>
                 )}
               </motion.div>
+              )}
 
-              {/* Right Sidebar */}
-              {(currentStep >= 3) && (
+              {/* Right Sidebar - Hidden for Step 8 */}
+              {(currentStep >= 3 && currentStep !== 8) && (
                 <motion.div 
                   className="lg:col-span-2 space-y-1.5 relative"
                   initial={{ opacity: 0, x: 50 }}
@@ -3800,7 +4802,7 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                             <Clock className="w-3 h-3 text-cyan-400" />
                           </motion.div>
                           <motion.span 
-                            className="text-xs text-cyan-200 font-bold"
+                            className="text-xs text-slate-300 font-bold"
                             animate={currentStep === 3 ? {
                               textShadow: [
                                 '0 0 10px rgba(34, 211, 238, 0.8)',
@@ -3854,7 +4856,7 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                       />
                     </div>
                       <motion.p 
-                        className="text-xs text-slate-300 mt-1 font-medium relative z-10"
+                        className="text-xs text-slate-500 mt-1 font-medium relative z-10"
                         animate={currentStep === 3 ? {
                           opacity: [0.7, 1, 0.7],
                         } : {}}
@@ -3869,6 +4871,7 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                     </motion.div>
                   </motion.div>
 
+                  {/* Learning Focus Card */}
                   <motion.div
                     className="relative"
                     animate={currentStep === 3 ? {
@@ -3946,7 +4949,7 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                         />
                       )}
                       <motion.h4 
-                        className="text-xs text-purple-200 font-bold mb-1.5 flex items-center gap-1.5 relative z-10"
+                        className="text-xs text-slate-300 font-bold mb-1.5 flex items-center gap-1.5 relative z-10"
                         animate={currentStep === 3 ? {
                           textShadow: [
                             '0 0 10px rgba(168, 85, 247, 0.8)',
@@ -3989,12 +4992,12 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                           repeat: (currentStep === 3) ? Infinity : 0,
                         }}
                       >
-                        <p className="text-xs text-slate-100 font-bold relative z-10 leading-tight">
-                          <span className="text-purple-300 font-extrabold">Light bends</span> when entering different materials
+                        <p className="text-xs text-slate-500 font-bold relative z-10 leading-tight">
+                          <span className="text-purple-300 font-extrabold">Light bends when entering different materials</span>
                         </p>
                       </motion.div>
                       <motion.p 
-                        className="text-xs text-slate-300 mt-1 font-medium relative z-10"
+                        className="text-xs text-slate-500 mt-1 font-medium relative z-10"
                         animate={currentStep === 3 ? {
                           opacity: [0.7, 1, 0.7],
                         } : {}}
@@ -4021,40 +5024,53 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                     </motion.div>
                   </motion.div>
 
-                  {/* Material Selector (for Step 8 - Refractive Index) */}
-                  {currentStep === 8 && (
-                    <MaterialSelector
-                      value={n2}
-                      onChange={(value) => {
-                        setN2(value);
-                        setBeamProgress(1);
-                        setTimeout(() => {
-                          animateBeamProgress(1500);
-                        }, 100);
-                        if (!isSoundMuted() && Math.random() > 0.7) {
-                          playClick();
-                        }
-                      }}
-                      disabled={false}
-                      compact={false}
-                    />
-                  )}
+                  {/* Material Selector - DISABLED for Step 8 (locked scene, non-interactive) */}
                   
-                  {/* Refractive Index Control (for other steps) */}
-                  {currentStep >= 3 && currentStep !== 8 && (
-                    <Card className="backdrop-blur-md border-2 p-2 rounded-xl bg-gradient-to-br from-indigo-900/40 via-blue-900/30 to-cyan-900/40" style={{ borderColor: '#60a5fa', boxShadow: '0 0 20px rgba(96, 165, 250, 0.4), inset 0 0 30px rgba(34, 211, 238, 0.1)' }}>
+                  {/* Refractive Index Control (for other steps) - Hide in step 4 and 6 */}
+                  {currentStep >= 3 && currentStep !== 4 && currentStep !== 6 && (
+                    <motion.div
+                      animate={currentStep === 5 ? {
+                        scale: [1, 1.02, 1],
+                      } : currentStep === 7 ? {
+                        scale: [1, 1.02, 1],
+                      } : {}}
+                      transition={{
+                        duration: 2,
+                        repeat: (currentStep === 5 || currentStep === 7) ? Infinity : 0,
+                      }}
+                      style={{}}
+                    >
+                      <Card 
+                        className="backdrop-blur-md border-2 p-2 rounded-xl bg-gradient-to-br from-indigo-900/40 via-blue-900/30 to-cyan-900/40" 
+                        style={{ 
+                          borderColor: (currentStep === 5 || currentStep === 7) ? '#a78bfa' : '#60a5fa',
+                          borderWidth: (currentStep === 5 || currentStep === 7) ? '3px' : '2px',
+                          boxShadow: (currentStep === 5 || currentStep === 7)
+                            ? '0 0 30px rgba(168, 85, 247, 0.6), inset 0 0 40px rgba(244, 114, 182, 0.15)'
+                            : '0 0 20px rgba(96, 165, 250, 0.4), inset 0 0 30px rgba(34, 211, 238, 0.1)'
+                        }}
+                        title={undefined}
+                      >
                       <div className="flex items-center gap-1.5 mb-1">
                         <TrendingUp className="w-3 h-3 text-blue-400" style={{ filter: 'drop-shadow(0 0 12px rgba(96, 165, 250, 1))' }} />
-                        <span className="text-blue-300 font-extrabold text-xs" style={{ textShadow: '0 0 15px rgba(96, 165, 250, 1), 0 0 25px rgba(34, 211, 238, 0.8)' }}>Refractive Index</span>
+                        <span className="font-extrabold text-xs text-blue-300" style={{ textShadow: '0 0 15px rgba(96, 165, 250, 1), 0 0 25px rgba(34, 211, 238, 0.8)' }}>Refractive Index</span>
                       </div>
+                      <motion.p 
+                        className="text-xs text-cyan-300 font-semibold mb-2 text-center"
+                        animate={{ opacity: [0.7, 1, 0.7] }}
+                        transition={{ duration: 1.5, repeat: Infinity }}
+                        style={{ textShadow: '0 0 10px rgba(34, 211, 238, 0.8)' }}
+                      >
+                        ⚡ Change angle and material to see the rule in action!
+                      </motion.p>
                       <div className="space-y-0.5">
                         <Slider
                           value={[n2]}
                           onValueChange={(value) => {
                             const newN2 = value[0];
                             setN2(newN2);
-                            // Update element refractive index if lens is placed
-                            if (currentStep === 4 && elements.length > 0) {
+                            // Update element refractive index if lens is placed (Step 8 uses this slider)
+                              if (elements.length > 0) {
                               handleUpdateElement(elements[0].id, {
                                 properties: {
                                   ...elements[0].properties,
@@ -4062,48 +5078,129 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
                                 }
                               });
                             }
-                            if (currentStep === 4) {
+                              if (currentStep === 5) {
                               setHasInteracted(true);
-                              setShowReinforcement(true);
-                              setTimeout(() => setShowReinforcement(false), 4000);
+                                setSliderChanged(true);
+                                setShowPrediction(false);
+                                setShowObservation(true);
+                                // Reset glow after animation (300-500ms)
+                                setTimeout(() => setSliderChanged(false), 400);
+                                setTimeout(() => setCanProceed(true), 500);
+                                
+                                // Snap point sounds for Step 5
+                                if (!isSoundMuted()) {
+                                  if (Math.abs(newN2 - 1.0) < 0.05) {
+                                    playClick();
+                                  } else if (Math.abs(newN2 - 1.5) < 0.05) {
+                                    playChime();
+                                  } else if (Math.abs(newN2 - 2.0) < 0.05) {
+                                    playSparkle();
+                                  } else if (Math.random() > 0.7) {
+                                    playClick();
+                                  }
+                                }
+                              } else if (currentStep === 7) {
+                                // Track refractive index adjustment for Step 7
+                                setRefractiveIndexAdjusted(true);
+                                // Update beam path
+                                if (elements.length > 0 && lightSource) {
+                                  const result = simulateLightPath(
+                                    lightSource,
+                                    { x: 1, y: 0 },
+                                    elements,
+                                    target,
+                                    15,
+                                    CANVAS_WIDTH,
+                                    CANVAS_HEIGHT - 200,
+                                    3
+                                  );
+                                  setPredictBeamResult(result);
+                                  setBeamProgress(1);
                             }
                             if (!isSoundMuted() && Math.random() > 0.7) {
                               playClick();
+                                }
+                              } else {
+                            if (!isSoundMuted() && Math.random() > 0.7) {
+                              playClick();
+                                }
                             }
                           }}
                           min={1.0}
                           max={2.0}
                           step={0.01}
                           className="w-full"
-                          disabled={currentStep === 3 || (currentStep === 4 && elements.length === 0)}
+                            disabled={elements.length === 0}
                         />
                         {/* Dynamic helper text based on n value */}
-                        {currentStep === 4 && (
+                          {currentStep === 5 && (
                           <motion.p
-                            key={n2.toFixed(2)}
+                              key="step5-helper-text"
                             initial={{ opacity: 0, y: -5 }}
                             animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                            className="text-xs text-blue-300 mt-1 text-center font-medium"
-                            style={{ textShadow: '0 0 8px rgba(96, 165, 250, 0.7)' }}
+                              className="text-xs mt-1 text-center font-medium text-purple-300"
+                              style={{ textShadow: '0 0 10px rgba(168, 85, 247, 0.8)' }}
                           >
-                            {n2 < 1.3 ? 'Small bend' : n2 < 1.7 ? 'Noticeable bend' : 'Strong bend'}
+                              Watch the beam bend!
                           </motion.p>
                         )}
-                        <div className={`flex justify-between ${currentStep === 4 ? 'text-xs' : 'text-sm'} text-blue-300 font-semibold`} style={{ textShadow: '0 0 10px rgba(96, 165, 250, 0.8)' }}>
-                          <span>1.0</span>
-                          <span className={`font-extrabold ${currentStep === 4 ? 'text-sm' : 'text-base'}`}>{n2.toFixed(2)}</span>
-                          <span>2.0</span>
+                        <div className="flex justify-between text-xs text-blue-300 font-semibold" style={{ textShadow: '0 0 10px rgba(96, 165, 250, 0.8)' }}>
+                          <span>1.0 (Air)</span>
+                          <span className="font-extrabold text-sm">{n2.toFixed(2)}</span>
+                          <span>2.0 (Dense)</span>
                         </div>
+                        {/* Material label for current value */}
+                        {currentStep === 5 && (
+                          <motion.p
+                            key={`material-label-${Math.round(n2 * 10)}`}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            className="text-xs text-center text-blue-400 mt-1 font-medium"
+                          >
+                            {n2 < 1.2 ? 'Air-like' : n2 < 1.6 ? 'Glass-like' : 'Dense material'}
+                          </motion.p>
+                        )}
                       </div>
                     </Card>
+                  </motion.div>
+                  )}
+                  
+                  {/* Step 5: Arrow pointing to Refractive Index box - positioned completely outside sidebar */}
+                  {currentStep === 5 && (
+                    <motion.div
+                      className="absolute pointer-events-none z-30"
+                      style={{
+                        left: '-80px',
+                        top: '380px',
+                      }}
+                      initial={{ opacity: 0, x: -30 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.5 }}
+                    >
+                      <motion.div
+                        animate={{
+                          x: [-10, 0, -10],
+                          opacity: [0.6, 1, 0.6],
+                        }}
+                        transition={{
+                          duration: 1.5,
+                          repeat: Infinity,
+                        }}
+                        className="text-purple-400 text-5xl font-bold"
+                        style={{
+                          filter: 'drop-shadow(0 0 20px #a78bfa)',
+                        }}
+                      >
+                        →
+                      </motion.div>
+                    </motion.div>
                   )}
                 </motion.div>
               )}
             </div>
 
             {/* Navigation buttons */}
-            <div className={`flex justify-center items-center gap-4 ${currentStep <= 2 ? 'mt-3' : 'mt-6'}`}>
+            <div className={`flex justify-center items-center gap-4 ${currentStep <= 2 ? 'mt-3' : currentStep === 6 ? 'mt-2' : 'mt-4'}`}>
               {onSkip && (
                 <Button
                   onClick={onSkip}
@@ -4136,7 +5233,11 @@ export function RefractionTutorial({ onComplete, onSkip, forceShow = false }: Re
               ) : (
                 <Button
                   onClick={nextStep}
-                  disabled={(!canProceed && currentStep !== 4 && currentStep !== 5 && currentStep !== 6) || (currentStep === 4 && !hasInteracted)}
+                  disabled={
+                    (!canProceed && !(currentStep === 4 || currentStep === 5 || currentStep === 6 || currentStep === 7)) || 
+                    (currentStep === 4 && !hasInteracted) || 
+                    (currentStep === 7 && !targetHit)
+                  }
                   variant="outline"
                   className={`bg-slate-800/50 border-cyan-500/50 text-cyan-300 hover:bg-cyan-900/30 px-6 py-3 disabled:opacity-50 disabled:cursor-not-allowed transition-all ${
                     currentStep === 4 && hasInteracted ? 'shadow-[0_0_25px_rgba(168,85,247,0.8),0_0_50px_rgba(244,114,182,0.6)]' : ''
