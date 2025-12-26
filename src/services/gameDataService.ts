@@ -1589,7 +1589,6 @@ export async function saveAttemptResult(data: {
       success: data.success,
       stars: data.stars,
       starsEarned,
-      progressPercent,
       calculation: `Stars: ${starsEarned}/3 = ${progressPercent}%`,
       completed: updatedWorldProgress.completed,
       progressPercent,
